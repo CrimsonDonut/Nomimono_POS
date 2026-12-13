@@ -11,7 +11,7 @@ async function load(){
 }
 function menu(){
   $('#cats').innerHTML=['',...new Set(data.items.map(i=>i.category_name))].map(c=>`<button data-c="${esc(c)}" aria-pressed="${c===cat}">${esc(c||'All')}</button>`).join('');
-  $('#menu').innerHTML=data.items.map((i,n)=>cat&&i.category_name!==cat?'':`<button data-n="${n}" ${[false,'f'].includes(i.is_available)?'disabled':''}>${esc(i.item_name)}<span>${peso(i.price)}</span></button>`).join('');
+  $('#menu').innerHTML=data.items.map((i,n)=>cat&&i.category_name!==cat?'':`<button data-n="${n}" ${[false,'f'].includes(i.is_available)?'disabled':''}><i>${esc(i.item_name[0])}</i>${qty(i.item_id)}<b>${esc(i.item_name)}</b><small>${peso(i.price)}</small></button>`).join('');
 }
 $('#cats').onclick=e=>{if(e.target.dataset.c!=null){cat=e.target.dataset.c;menu()}};
 function modal(html,ok){
@@ -30,14 +30,22 @@ function total(){
   const off=!d?0:d.discount_type==='percent'?sub*d.discount_value/100:Math.min(sub,+d.discount_value);
   return Math.round((sub-off)*100)/100;
 }
-function changed(){id=null;draw()}
+function changed(){id=null;menu();draw()}
+function qty(i){const n=cart.reduce((s,l)=>s+(l.item_id===i?l.quantity:0),0);return n?`<em>${n}</em>`:''}
 function draw(){
-  $('#cart').innerHTML=cart.map((l,n)=>`<li><span>${l.quantity}× ${esc(l.name)}<small>${esc([...l.addons.map(a=>a.addon_name),l.customization].filter(Boolean).join(', '))}</small></span>${peso(l.price*l.quantity)}<button data-x="${n}" aria-label="Remove">×</button></li>`).join('')||'<li>Tap an item to start an order.</li>';
+  $('#cart').innerHTML=cart.map((l,n)=>`<li><span>${esc(l.name)}<small>${esc([...l.addons.map(a=>a.addon_name),l.customization].filter(Boolean).join(' · '))}</small></span><button data-n="${n}" data-d="-1" aria-label="Less">−</button>${l.quantity}<button data-n="${n}" data-d="1" aria-label="More">+</button><span>${peso(l.price*l.quantity)}</span></li>`).join('')||'<li>Tap an item to start an order.</li>';
+  $('#pay').textContent='Pay '+peso(total());
   $('#total').textContent=peso(total());
   const cash=$('#method').value==='cash';$('#paid').hidden=!cash;$('#ref').hidden=cash;
   const c=$('#paid').value-total();$('#change').textContent=cash&&c>=0&&cart.length?'Change '+peso(c):'';
 }
-$('#cart').onclick=e=>{if(e.target.dataset.x){cart.splice(e.target.dataset.x,1);changed()}};
+$('#cart').onclick=e=>{const d=e.target.dataset;if(!d.d)return;cart[d.n].quantity+=+d.d;if(!cart[d.n].quantity)cart.splice(d.n,1);changed()};
+$('#clear').onclick=()=>{cart=[];changed()};
+for(const el of [$('#type'),$('#method')]){
+  const set=v=>{el.value=v;for(const b of el.querySelectorAll('[data-v]'))b.setAttribute('aria-pressed',b.dataset.v===v)};
+  el.onclick=e=>{if(e.target.dataset.v){set(e.target.dataset.v);el.onchange?.()}};
+  set(el.querySelector('[data-v]').dataset.v);
+}
 $('#disc').onchange=$('#method').onchange=$('#type').onchange=changed;$('#paid').oninput=draw;
 $('#pay').onclick=async()=>{
   const method=$('#method').value, paid=method==='cash'?+$('#paid').value:total();

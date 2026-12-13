@@ -40,19 +40,41 @@ function table(d,acts=[]){
   return `<div class="scroll"><table><tr>${cols.map(k=>`<th>${esc(label(k))}</th>`).join('')}${acts.length?'<th></th>':''}</tr>${d.map((r,i)=>
     `<tr>${cols.map(k=>`<td>${esc(cell(k,r[k]))}</td>`).join('')}${acts.length?`<td>${acts.map((a,j)=>`<button data-r="${i}" data-a="${j}">${a[0]}</button>`).join('')}</td>`:''}</tr>`).join('')}</table></div>`;
 }
+const groups=[['dashboard',['Dashboard','Reports','Expenses','Staff']],['local_cafe',['Menu','Add-ons','Recipes','Discounts']],['inventory_2',['Stock']]];
+let lowOnly=false;
+async function dashboard(q){
+  const [p,sales,best,exp]=await Promise.all([get('profit',q),get('sales',q),get('best_sellers',{...q,limit:5}),get('expenses',q)]);
+  const k=p[0], pct=v=>k.total_sales>0?(v/k.total_sales*100).toFixed(1)+'% of sales':'';
+  const kpi=(t,v,n='')=>`<div class="card">${t}<b>${peso(v)}</b><small>${n}</small></div>`;
+  const max=(d,f)=>Math.max(1,...d.map(x=>+x[f]));
+  cur={t:{add:T.Expenses.add},base:{},data:[sales],names:['sales']};
+  return `<div class="title"><div><h1>Owner analytics</h1><small>${q.from} to ${q.to}</small></div><button class="primary" data-csv="0">Export report</button></div>
+  <div class="kpis">${kpi('Sales',k.total_sales)}${kpi('Food cost',k.food_cost,pct(k.food_cost))}${kpi('Expenses',k.total_expenses)}${kpi('Net profit',k.net_profit,pct(k.net_profit))}</div>
+  <div class="card"><h2>Daily sales</h2><div class="chart">${sales.map(d=>`<i style="height:${d.total_sales/max(sales,'total_sales')*100}%" title="${d.sales_date}: ${peso(d.total_sales)}"></i>`).join('')}</div></div>
+  <div class="two"><div class="scroll"><h2>Recent expenses</h2><button data-add>+ Record expense</button>${table(exp.slice(0,5))}</div>
+  <div class="card"><h2>Top-selling items</h2>${best.map(x=>`<p>${esc(x.item_name)} · ${x.units_sold} sold<meter max="${max(best,'units_sold')}" value="${x.units_sold}"></meter></p>`).join('')}</div></div>`;
+}
 async function show(){
-  const t=T[tab], view=$('#view');
-  $('#tabs').innerHTML=Object.keys(T).map(n=>`<button data-tab="${n}" aria-pressed="${n===tab}">${n}</button>`).join('');
-  $('#filters').hidden=!(t.reports||tab==='Expenses');
+  tab=T[decodeURIComponent(location.hash.slice(1))]?decodeURIComponent(location.hash.slice(1)):'Dashboard';
+  const t=T[tab], view=$('#view'), [icon,tabs]=groups.find(g=>g[1].includes(tab));
+  document.querySelectorAll('.rail a').forEach(a=>a.classList.toggle('on',a.textContent===icon));
+  $('#tabs').innerHTML=tabs.map(n=>`<button data-tab="${n}" aria-pressed="${n===tab}">${n}</button>`).join('');
+  $('#filters').hidden=!['Dashboard','Reports','Expenses'].includes(tab);
+  const q={from:$('#from').value,to:$('#to').value};
   try{
+    if(tab==='Dashboard'){view.innerHTML=await dashboard(q);return}
     await lookups();
     if(t.pick) picked??=L.item_id[0]?.[0];
     const base=t.pick?{item_id:picked}:{}, names=t.reports||[t.list];
-    const data=await Promise.all(names.map(n=>n==='low_stock'?api('pos',null,{action:n}):get(n,{from:$('#from').value,to:$('#to').value,...base})));
+    const data=await Promise.all(names.map(n=>get(n,{...q,...base})));
+    if(tab==='Menu'){const c=await get('item_cost');data[0].forEach(r=>r.recipe_cost=c.find(x=>x.item_name===r.item_name)?.food_cost)}
+    if(tab==='Stock'){data[0].forEach(r=>r.status=+r.stock_qty<=+r.reorder_level?'Low stock':'In stock');if(lowOnly)data[0]=data[0].filter(r=>r.status==='Low stock')}
     cur={t,base,data,names};
-    view.innerHTML=(t.pick?`<label>Menu item<select id="pick">${L.item_id.map(([v,n])=>`<option value="${v}"${v==picked?' selected':''}>${esc(n)}</option>`).join('')}</select></label>`:'')
-      +(t.add?'<p><button class="primary" data-add>Add</button></p>':'')
-      +names.map((n,i)=>`<h2>${esc(t.reports?label(n):tab)} <button data-csv="${i}">Export CSV</button></h2>${table(data[i],t.rows)}`).join('');
+    view.innerHTML=`<div class="title"><h1>${tab}</h1>${t.add?'<button class="primary" data-add>Add</button>':''}</div>`
+      +(t.pick?`<label>Menu item<select id="pick">${L.item_id.map(([v,n])=>`<option value="${v}"${v==picked?' selected':''}>${esc(n)}</option>`).join('')}</select></label>`:'')
+      +(t.list?'<input type="search" id="find" placeholder="Search…" aria-label="Search">':'')
+      +(tab==='Stock'?`<div class="pills"><button data-low="" aria-pressed="${!lowOnly}">All stock</button><button data-low="1" aria-pressed="${lowOnly}">Low stock</button></div>`:'')
+      +names.map((n,i)=>`<div class="scroll">${t.reports?`<h2>${esc(label(n))}</h2>`:''}<button data-csv="${i}">Export CSV</button>${table(data[i],t.rows)}</div>`).join('');
   }catch(e){view.innerHTML=`<p>${esc(e.message)}</p>`}
 }
 function form(title,action,fields,row){
@@ -78,13 +100,16 @@ function csv(name,d){
   a.href=URL.createObjectURL(new Blob(['\ufeff'+[Object.keys(d[0]),...d.map(Object.values)].map(r=>r.map(q).join(',')).join('\r\n')],{type:'text/csv'}));
   a.download=name+'.csv'; a.click();
 }
-$('#tabs').onclick=e=>{if(e.target.dataset.tab){tab=e.target.dataset.tab;show()}};
+$('#tabs').onclick=e=>{if(e.target.dataset.tab)location.hash=e.target.dataset.tab};
+onhashchange=show;
+$('#view').oninput=e=>{if(e.target.id==='find')$('#view').querySelectorAll('tr').forEach((r,i)=>r.hidden=i>0&&!r.textContent.toLowerCase().includes(e.target.value.toLowerCase()))};
 $('#from').onchange=$('#to').onchange=show;
 $('#view').onchange=e=>{if(e.target.id==='pick'){picked=e.target.value;show()}};
 $('#view').onclick=e=>{
   const d=e.target.dataset; if(!cur) return;
   const {t,base,data,names}=cur;
-  if('add' in d) form('Add',t.add[0],t.add[1],{...base,...t.add[2]});
+  if('low' in d){lowOnly=!!d.low;show()}
+  else if('add' in d) form('Add',t.add[0],t.add[1],{...base,...t.add[2]});
   else if(d.a){const [title,action,fields]=t.rows[d.a];form(title,action,fields,data[0][d.r])}
   else if(d.csv) csv(names[d.csv],data[d.csv]);
 };

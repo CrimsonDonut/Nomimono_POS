@@ -1,5 +1,5 @@
 let csrf='', user=null;
-const $=s=>document.querySelector(s), peso=n=>'₱'+Number(n).toFixed(2);
+const $=s=>document.querySelector(s), peso=n=>'₱'+Number(n).toLocaleString('en-PH',{minimumFractionDigits:2,maximumFractionDigits:2});
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
 async function session(){const j=await (await fetch('api/auth.php')).json();({csrf,user}=j.data)}
 // body => POST, otherwise GET with params
