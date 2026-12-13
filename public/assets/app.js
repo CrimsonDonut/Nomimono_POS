@@ -1,0 +1,1 @@
+// Shared fetch wrapper, CSRF handling, and offline-order queue/synchronization.
