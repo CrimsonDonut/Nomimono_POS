@@ -1,5 +1,4 @@
 <?php
-// Staff login and logout. GET returns the current user and CSRF token.
 require __DIR__ . '/../../config/auth.php';
 
 try {

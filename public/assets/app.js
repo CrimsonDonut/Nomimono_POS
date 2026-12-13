@@ -2,7 +2,6 @@ let csrf='', user=null;
 const $=s=>document.querySelector(s), peso=n=>'₱'+Number(n).toLocaleString('en-PH',{minimumFractionDigits:2,maximumFractionDigits:2});
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
 async function session(){const j=await (await fetch('api/auth.php')).json();({csrf,user}=j.data)}
-// body => POST, otherwise GET with params
 async function api(file,body,params){
   if(body&&!csrf) await session();
   const r=await fetch(`api/${file}.php`+(params?'?'+new URLSearchParams(params):''),
@@ -12,7 +11,6 @@ async function api(file,body,params){
   if(j.data?.csrf) csrf=j.data.csrf;
   return j.data;
 }
-// randomUUID needs HTTPS; this also works on a LAN tablet
 const uuid=()=>'10000000-1000-4000-8000-100000000000'.replace(/[018]/g,c=>(c^crypto.getRandomValues(new Uint8Array(1))[0]&15>>c/4).toString(16));
 const store={get:(k,d)=>JSON.parse(localStorage.getItem(k))??d,set:(k,v)=>localStorage.setItem(k,JSON.stringify(v))};
 const queueOrder=o=>store.set('queue',[...store.get('queue',[]),o]);
@@ -27,7 +25,6 @@ async function sync(){
 }
 addEventListener('online',sync);
 const logout=async()=>{await api('auth',{action:'logout'});location='index.php'};
-// Replaces alert(): one reusable modal, so repeated messages never stack
 function notify(message){
   let d=$('#notice');
   if(!d){d=document.createElement('dialog');d.id='notice';d.innerHTML='<form method="dialog"><div></div><menu><button class="primary" autofocus>OK</button></menu></form>';document.body.append(d)}

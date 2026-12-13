@@ -1,22 +1,3 @@
--- =====================================================================
--- NOMI seed: reference data + 1,000,000 ORDERS using generate_series()
---
--- Only the orders table is bulk-generated. Every other table stays small:
---   order_items / order_item_addons / payments / cash_reports are created only for
---   the most recent :detail_days days of orders (default 7), so the app and the
---   reports have real lines and payments to show. Older orders carry just their
---   total (a realistic amount); their lines are not generated.
---
--- WARNING: this EMPTIES every NOMI table first, then reloads it.
--- Run with psql as a superuser, after nomi_schema_updated.sql:
---     psql -U postgres -d nomi -f database/nomi_seed.sql
--- Options:
---     -v orders=20000        smaller data set (default 1000000)
---     -v detail_days=30      keep lines/payments for the last 30 days (default 7)
---
--- Demo logins:  owner1   / Owner#1234     cashier1 / Cashier#1234
---               cashier2 / Cashier#1234   kitchen1 / Kitchen#1234
--- =====================================================================
 \set ON_ERROR_STOP on
 \timing on
 \if :{?orders}
@@ -28,23 +9,20 @@
   \set detail_days 7
 \endif
 
-BEGIN;   -- all or nothing: an error leaves the database as it was
+BEGIN;
 
 TRUNCATE audit_logs, cash_reports, inventory_logs, payments, order_item_addons, order_items,
          orders, expenses, recipes, addons, discounts, ingredients, menu_items, categories, users
          RESTART IDENTITY CASCADE;
 
--- Bulk load: skip triggers (audit/totals/stock/notify) for speed. Totals are computed
--- with set-based SQL below, so the data stays consistent.
 SET LOCAL session_replication_role = replica;
 SET LOCAL TIME ZONE 'Asia/Manila';
 
--- ---------- reference data (small) ----------------------------------------
 INSERT INTO users (full_name, username, password_hash, role) VALUES
- ('Maria Santos', 'owner1',   crypt('Owner#1234',   gen_salt('bf')), 'owner'),     -- id 1
- ('Carla Reyes',  'cashier1', crypt('Cashier#1234', gen_salt('bf')), 'cashier'),   -- id 2
- ('Dan Cruz',     'cashier2', crypt('Cashier#1234', gen_salt('bf')), 'cashier'),   -- id 3
- ('Ken Dizon',    'kitchen1', crypt('Kitchen#1234', gen_salt('bf')), 'kitchen');   -- id 4
+ ('Maria Santos', 'owner1',   crypt('Owner#1234',   gen_salt('bf')), 'owner'),
+ ('Carla Reyes',  'cashier1', crypt('Cashier#1234', gen_salt('bf')), 'cashier'),
+ ('Dan Cruz',     'cashier2', crypt('Cashier#1234', gen_salt('bf')), 'cashier'),
+ ('Ken Dizon',    'kitchen1', crypt('Kitchen#1234', gen_salt('bf')), 'kitchen');
 
 INSERT INTO categories (category_name) VALUES ('Coffee'), ('Non-Coffee'), ('Pastries'), ('Meals');
 
@@ -97,20 +75,15 @@ INSERT INTO addons (category_id, addon_name, price, ingredient_id, qty_used) VAL
  (4,'Extra sauce',15,NULL,0);
 
 INSERT INTO discounts (discount_name, discount_type, discount_value, created_by) VALUES
- ('Merienda Combo','percent',10,1),        -- id 1
- ('Rainy Day Special','fixed',20,1);       -- id 2
+ ('Merienda Combo','percent',10,1),
+ ('Rainy Day Special','fixed',20,1);
 
--- add-on lookup used to generate consistent add-on lines (about 30% of lines get one)
 CREATE TEMP TABLE tmp_addon_map ON COMMIT DROP AS
 SELECT category_id, addon_id, price,
        (row_number() OVER (PARTITION BY category_id ORDER BY addon_id) - 1) AS idx,
        count(*) OVER (PARTITION BY category_id) AS cnt
 FROM addons;
 
--- ---------- 1) ORDERS: the 1,000,000-row table ----------------------------
--- 730 days, 07:00-21:00, oldest first. ~5% discounted, ~2% voided.
--- Each order already carries a realistic total (P90 to about P650); for the most
--- recent :detail_days days the total is recalculated from the real lines in step 4.
 INSERT INTO orders (order_id, client_uuid, order_no, user_id, discount_id, order_type, status,
                     voided_by_user_id, void_reason, voided_at, discount_amount, total_amount, created_at)
 SELECT g, gen_random_uuid(),
@@ -138,7 +111,6 @@ FROM (
     ) q
 ) y;
 
--- ---------- 2) order lines: recent orders only ----------------------------
 INSERT INTO order_items (order_item_id, order_id, item_id, quantity, unit_price, customization, line_total)
 SELECT (o.order_id - 1) * 3 + n, o.order_id, m.item_id,
        1 + ((o.order_id + n) % 3),
@@ -154,7 +126,6 @@ LEFT JOIN tmp_addon_map ad
       AND (o.order_id + n) % 10 < 3
 WHERE o.created_at >= current_date - :detail_days;
 
--- ---------- 3) add-ons (same rule as above, so line totals match) ---------
 INSERT INTO order_item_addons (order_item_id, addon_id, quantity, unit_price)
 SELECT oi.order_item_id, ad.addon_id, 1, ad.price
 FROM order_items oi
@@ -164,7 +135,6 @@ JOIN tmp_addon_map ad
  AND ad.idx = (oi.order_id + (oi.order_item_id - (oi.order_id - 1) * 3)) % ad.cnt
 WHERE (oi.order_id + (oi.order_item_id - (oi.order_id - 1) * 3)) % 10 < 3;
 
--- ---------- 4) recent orders: discount and total from their real lines ----
 UPDATE orders o
    SET discount_amount = d.disc, total_amount = d.sub - d.disc
   FROM (SELECT s.order_id, s.sub,
@@ -173,7 +143,6 @@ UPDATE orders o
           JOIN orders oo ON oo.order_id = s.order_id) d
  WHERE d.order_id = o.order_id;
 
--- ---------- 5) payments: recent orders only (voided = refunded) -----------
 INSERT INTO payments (order_id, method, amount_paid, change_given, status, provider_ref, paid_at)
 SELECT p.order_id, p.method,
        CASE WHEN p.method = 'cash' THEN ceil(p.total_amount / 50.0) * 50 ELSE p.total_amount END,
@@ -189,7 +158,6 @@ FROM (
     FROM orders WHERE created_at >= current_date - :detail_days
 ) p;
 
--- ---------- 6) stock-ins, expenses, cash reports (all small) --------------
 INSERT INTO inventory_logs (ingredient_id, user_id, log_type, quantity, unit_cost, created_at)
 SELECT i.ingredient_id, 1, 'stock_in', 50 + (g % 10) * 50, i.cost_per_unit,
        now() - (g % 730) * interval '1 day'
@@ -204,7 +172,6 @@ CROSS JOIN (VALUES ('Rent', 18000.00), ('Utilities', 6500.00), ('Wages', 42000.0
                    ('Supplies', 5200.00), ('Marketing', 2500.00)) AS c(cat, amt)
 WHERE d::date <= current_date;
 
--- end-of-day cash reports for the days that have payments (counted cash sometimes a little off)
 INSERT INTO cash_reports (user_id, report_date, expected_cash, actual_cash, created_at)
 SELECT cs.u, d::date, x.e, GREATEST(x.e + (ARRAY[0, 0, 0, -20, -50, 10])[1 + floor(random() * 6)::INT], 0),
        (d::date + time '21:30')::timestamptz
@@ -212,11 +179,9 @@ FROM generate_series(current_date - :detail_days, current_date - 1, interval '1 
 CROSS JOIN (VALUES (2), (3)) AS cs(u)
 CROSS JOIN LATERAL (SELECT fn_cash_expected(cs.u, d::date) AS e) x;
 
--- make two ingredients low so the low-stock alert has something to show
 UPDATE ingredients SET stock_qty = reorder_level - 100 WHERE ingredient_name = 'Oat milk';
 UPDATE ingredients SET stock_qty = reorder_level - 2   WHERE ingredient_name = 'Croissant (ready)';
 
--- ---------- finish --------------------------------------------------------
 SELECT setval(pg_get_serial_sequence('orders','order_id'),           (SELECT max(order_id) FROM orders));
 SELECT setval(pg_get_serial_sequence('order_items','order_item_id'), (SELECT max(order_item_id) FROM order_items));
 

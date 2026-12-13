@@ -1,4 +1,3 @@
-// Owner console: every tab is described in T and drawn by the same code.
 const T={
   Dashboard:{reports:['profit','low_stock','best_sellers','by_category','by_type','by_payment','by_hour']},
   Reports:{reports:['sales','addon_sales','voided','cash_reports','variance','item_cost','audit']},
