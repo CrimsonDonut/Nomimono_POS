@@ -1,1 +1,91 @@
-// Owner CRUD interfaces and report views.
+// Owner console: every tab is described in T and drawn by the same code.
+const T={
+  Dashboard:{reports:['profit','low_stock','best_sellers','by_category','by_type','by_payment','by_hour']},
+  Reports:{reports:['sales','addon_sales','voided','cash_reports','variance','item_cost','audit']},
+  Menu:{list:'menu',add:['menu_create','category_id item_name price'],
+    rows:[['Edit','menu_update','category_id item_name price is_available'],['Delete','menu_delete','']]},
+  'Add-ons':{list:'addons',add:['addon_create','category_id addon_name price ingredient_id? qty_used',{qty_used:0}],
+    rows:[['Edit','addon_update','price is_available']]},
+  Recipes:{list:'recipe',pick:true,add:['recipe_set','ingredient_id qty_used'],
+    rows:[['Change','recipe_set','qty_used'],['Remove','recipe_remove','']]},
+  Stock:{list:'ingredients',add:['ingredient_create','name unit stock_qty reorder_level cost_per_unit'],
+    rows:[['Stock in','stock_in','quantity unit_cost supplier?'],['Waste','waste','quantity cause'],['Count','count','actual_qty'],['Edit','ingredient_update','reorder_level cost_per_unit']]},
+  Discounts:{list:'discounts',add:['discount_create','name type value'],
+    rows:[['Edit','discount_update','name value is_active'],['Delete','discount_delete','']]},
+  Expenses:{list:'expenses',add:['expense_create','category description? amount expense_date?'],rows:[['Delete','expense_delete','']]},
+  Staff:{list:'users',add:['user_create','full_name username password role'],rows:[['Deactivate','user_deactivate','']]}
+};
+const yesNo=[['true','Yes'],['false','No']];
+const opts={type:[['percent','Percent'],['fixed','Fixed amount']],role:[['cashier','Cashier'],['kitchen','Kitchen'],['owner','Owner']],is_available:yesNo,is_active:yesNo};
+const today=new Date().toLocaleDateString('en-CA');
+$('#from').value=today.slice(0,8)+'01'; $('#to').value=today;
+let tab='Dashboard', picked, cur, L={};
+const get=(action,p={})=>api('owner',null,{action,...p});
+const label=k=>k.replace(/_id$/,'').replace(/_/g,' ');
+
+async function lookups(){
+  const [c,i,m]=await Promise.all([api('pos',null,{action:'categories'}),get('ingredients'),get('menu')]);
+  L={category_id:c.map(x=>[x.category_id,x.category_name]),ingredient_id:i.map(x=>[x.ingredient_id,`${x.ingredient_name} (${x.unit})`]),item_id:m.map(x=>[x.item_id,x.item_name])};
+}
+function cell(k,v){
+  const match=L[k]?.find(o=>o[0]==v); if(match) return match[1];
+  if(typeof v==='boolean') return v?'Yes':'No';
+  v=String(v??'');
+  if(/^-?\d+\.\d+$/.test(v)) return (+v).toLocaleString('en-PH',{maximumFractionDigits:2});
+  return /^\d{4}-\d\d-\d\d \d/.test(v)?v.slice(0,16):v;
+}
+function table(d,acts=[]){
+  if(!d.length) return '<p>Nothing to show.</p>';
+  const cols=Object.keys(d[0]).filter(k=>!/_id$|^created_by$/.test(k)||k==='category_id'||(k==='ingredient_id'&&!('ingredient_name' in d[0])));
+  return `<div class="scroll"><table><tr>${cols.map(k=>`<th>${esc(label(k))}</th>`).join('')}${acts.length?'<th></th>':''}</tr>${d.map((r,i)=>
+    `<tr>${cols.map(k=>`<td>${esc(cell(k,r[k]))}</td>`).join('')}${acts.length?`<td>${acts.map((a,j)=>`<button data-r="${i}" data-a="${j}">${a[0]}</button>`).join('')}</td>`:''}</tr>`).join('')}</table></div>`;
+}
+async function show(){
+  const t=T[tab], view=$('#view');
+  $('#tabs').innerHTML=Object.keys(T).map(n=>`<button data-tab="${n}" aria-pressed="${n===tab}">${n}</button>`).join('');
+  $('#filters').hidden=!(t.reports||tab==='Expenses');
+  try{
+    await lookups();
+    if(t.pick) picked??=L.item_id[0]?.[0];
+    const base=t.pick?{item_id:picked}:{}, names=t.reports||[t.list];
+    const data=await Promise.all(names.map(n=>n==='low_stock'?api('pos',null,{action:n}):get(n,{from:$('#from').value,to:$('#to').value,...base})));
+    cur={t,base,data,names};
+    view.innerHTML=(t.pick?`<label>Menu item<select id="pick">${L.item_id.map(([v,n])=>`<option value="${v}"${v==picked?' selected':''}>${esc(n)}</option>`).join('')}</select></label>`:'')
+      +(t.add?'<p><button class="primary" data-add>Add</button></p>':'')
+      +names.map((n,i)=>`<h2>${esc(t.reports?label(n):tab)} <button data-csv="${i}">Export CSV</button></h2>${table(data[i],t.rows)}`).join('');
+  }catch(e){view.innerHTML=`<p>${esc(e.message)}</p>`}
+}
+function form(title,action,fields,row){
+  const html=fields.split(' ').filter(Boolean).map(f=>{
+    const k=f.replace('?',''), req=f.endsWith('?')?'':'required', o=L[k]||opts[k], v=row[k]??row['discount_'+k]??'';
+    const type=k==='password'?'type="password" minlength="8"':k==='expense_date'?'type="date"':/price|value|qty|quantity|cost|amount|level/.test(k)?'type="number" step="any" min="0"':'';
+    const input=o?`<select name="${k}" ${req}>${req?'':'<option value="">None</option>'}${o.map(([a,b])=>`<option value="${a}"${String(a)===String(v)?' selected':''}>${esc(b)}</option>`).join('')}</select>`
+      :`<input name="${k}" value="${esc(v)}" ${req} ${type}>`;
+    return `<label>${label(k)}${input}</label>`;
+  }).join('');
+  dlg.innerHTML=`<form method="dialog"><h2>${title}</h2>${html||'<p>Are you sure?</p>'}<menu><button value="" formnovalidate>Cancel</button><button value="ok" class="primary">Confirm</button></menu></form>`;
+  dlg.returnValue='';
+  dlg.onclose=async()=>{
+    if(!dlg.returnValue) return;
+    try{await api('owner',{...row,...Object.fromEntries(new FormData(dlg.firstChild)),action});show()}catch(e){alert(e.message)}
+  };
+  dlg.showModal();
+}
+function csv(name,d){
+  if(!d.length) return;
+  const q=v=>{let s=String(v??'');if(/^[=+\-@]/.test(s)&&isNaN(s))s="'"+s;return `"${s.replace(/"/g,'""')}"`};
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob(['\ufeff'+[Object.keys(d[0]),...d.map(Object.values)].map(r=>r.map(q).join(',')).join('\r\n')],{type:'text/csv'}));
+  a.download=name+'.csv'; a.click();
+}
+$('#tabs').onclick=e=>{if(e.target.dataset.tab){tab=e.target.dataset.tab;show()}};
+$('#from').onchange=$('#to').onchange=show;
+$('#view').onchange=e=>{if(e.target.id==='pick'){picked=e.target.value;show()}};
+$('#view').onclick=e=>{
+  const d=e.target.dataset; if(!cur) return;
+  const {t,base,data,names}=cur;
+  if('add' in d) form('Add',t.add[0],t.add[1],{...base,...t.add[2]});
+  else if(d.a){const [title,action,fields]=t.rows[d.a];form(title,action,fields,data[0][d.r])}
+  else if(d.csv) csv(names[d.csv],data[d.csv]);
+};
+show();

@@ -47,7 +47,7 @@ $('#pay').onclick=async()=>{
   $('#pay').disabled=true;
   try{
     const [r]=await api('pos',{action:'create',...o,payment_method:method,provider_ref:$('#ref').value||null});
-    alert(`Order saved. Change ${peso(r.p_change)}`);done();
+    modal(`<h2>Order saved</h2><p>Change ${peso(r.p_change)}</p><a href="receipt.php?order_id=${r.p_order_id}" target="_blank">Print receipt</a>`,()=>{});done();low();
   }catch(e){
     if(e.status) alert(e.message);
     else if(method!=='cash') alert('No connection. Only cash works offline.');
@@ -71,3 +71,11 @@ $('#cashBtn').onclick=async()=>{try{
 function status(){const n=store.get('queue',[]).length;$('#net').textContent=(navigator.onLine?'Online':'Offline')+(n?`, ${n} waiting to sync`:'')}
 addEventListener('online',status);addEventListener('offline',status);document.addEventListener('synced',status);
 setInterval(sync,15000);load();
+
+async function low(){try{const l=await get('low_stock');$('#low').textContent=l.length?'Low stock: '+l.map(i=>i.ingredient_name).join(', '):''}catch(e){}}
+low(); setInterval(low,60000);
+$('#receiptBtn').onclick=async()=>{try{
+  const d=new Date().toLocaleDateString('en-CA'), list=await get('orders',{from:d,to:d});
+  modal(`<h2>Today's receipts</h2>${list.map(o=>`<a href="receipt.php?order_id=${o.order_id}" target="_blank">${esc(o.order_no)} ${peso(o.total_amount)}</a>`).join('')||'<p>No orders yet.</p>'}`,()=>{});
+}catch(e){alert(e.message)}};
+navigator.serviceWorker?.register('sw.js');
