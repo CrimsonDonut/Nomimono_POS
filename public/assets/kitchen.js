@@ -17,3 +17,7 @@ $('#tabs2').onclick=e=>{if(e.target.dataset.f!=null){only=e.target.dataset.f;dra
 $('#orders').onclick=async e=>{const d=e.target.dataset;if(!d.id)return;e.target.disabled=true;
   try{await api('kitchen',{action:'status',order_id:d.id,status:d.s})}catch(x){notify(x.message)}refresh()};
 (async function loop(){await refresh();setTimeout(loop,4000)})();
+if(document.body.dataset.role!=='cashier'){
+  const low=async()=>{try{const l=await api('kitchen',null,{action:'low_stock'});$('#low').textContent=l.length?'Low stock: '+l.map(i=>i.ingredient_name).join(', '):''}catch(e){$('#low').textContent='Low stock check failed: '+e.message}};
+  low(); setInterval(low,60000);
+}

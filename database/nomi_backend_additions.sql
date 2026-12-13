@@ -1,19 +1,19 @@
 -- Run after nomi_schema_updated.sql (same superuser).
-CREATE FUNCTION fn_list_categories() RETURNS SETOF categories LANGUAGE sql STABLE SECURITY DEFINER
+CREATE OR REPLACE FUNCTION fn_list_categories() RETURNS SETOF categories LANGUAGE sql STABLE SECURITY DEFINER
 SET search_path = public, pg_temp AS 'SELECT * FROM categories ORDER BY category_name';
-CREATE FUNCTION fn_list_menu() RETURNS SETOF menu_items LANGUAGE sql STABLE SECURITY DEFINER
+CREATE OR REPLACE FUNCTION fn_list_menu() RETURNS SETOF menu_items LANGUAGE sql STABLE SECURITY DEFINER
 SET search_path = public, pg_temp AS 'SELECT * FROM menu_items ORDER BY item_name';
-CREATE FUNCTION fn_list_ingredients() RETURNS SETOF ingredients LANGUAGE sql STABLE SECURITY DEFINER
+CREATE OR REPLACE FUNCTION fn_list_ingredients() RETURNS SETOF ingredients LANGUAGE sql STABLE SECURITY DEFINER
 SET search_path = public, pg_temp AS 'SELECT * FROM ingredients ORDER BY ingredient_name';
-CREATE FUNCTION fn_list_recipe(p_item_id INT) RETURNS SETOF recipes LANGUAGE sql STABLE SECURITY DEFINER
+CREATE OR REPLACE FUNCTION fn_list_recipe(p_item_id INT) RETURNS SETOF recipes LANGUAGE sql STABLE SECURITY DEFINER
 SET search_path = public, pg_temp AS 'SELECT * FROM recipes WHERE item_id = p_item_id ORDER BY ingredient_id';
-CREATE FUNCTION fn_list_addons() RETURNS SETOF addons LANGUAGE sql STABLE SECURITY DEFINER
+CREATE OR REPLACE FUNCTION fn_list_addons() RETURNS SETOF addons LANGUAGE sql STABLE SECURITY DEFINER
 SET search_path = public, pg_temp AS 'SELECT * FROM addons ORDER BY category_id, addon_name';
-CREATE FUNCTION fn_list_discounts() RETURNS SETOF discounts LANGUAGE sql STABLE SECURITY DEFINER
+CREATE OR REPLACE FUNCTION fn_list_discounts() RETURNS SETOF discounts LANGUAGE sql STABLE SECURITY DEFINER
 SET search_path = public, pg_temp AS 'SELECT * FROM discounts ORDER BY discount_name';
-CREATE FUNCTION fn_list_expenses(p_from DATE, p_to DATE) RETURNS SETOF expenses LANGUAGE sql STABLE SECURITY DEFINER
+CREATE OR REPLACE FUNCTION fn_list_expenses(p_from DATE, p_to DATE) RETURNS SETOF expenses LANGUAGE sql STABLE SECURITY DEFINER
 SET search_path = public, pg_temp AS 'SELECT * FROM expenses WHERE expense_date BETWEEN p_from AND p_to ORDER BY expense_date DESC';
-CREATE FUNCTION fn_list_users()
+CREATE OR REPLACE FUNCTION fn_list_users()
 RETURNS TABLE (user_id INT, full_name VARCHAR, username VARCHAR, role VARCHAR, is_active BOOLEAN)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp
 AS 'SELECT u.user_id, u.full_name, u.username, u.role, u.is_active FROM users u ORDER BY u.full_name';
@@ -39,3 +39,6 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
     WHERE o.status IN ('pending','preparing','ready')
     ORDER BY o.created_at;
 $$;
+
+-- kitchen staff see the low-stock alert
+GRANT EXECUTE ON ROUTINE fn_low_stock() TO nomi_kitchen;

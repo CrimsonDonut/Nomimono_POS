@@ -8,7 +8,6 @@ serve(['cashier', 'owner'], [
     'search'     => ['SELECT * FROM fn_search_menu(?)', ['q']],
     'addons'     => ['SELECT * FROM fn_get_addons(?)', ['item_id']],
     'discounts'  => ['SELECT * FROM fn_get_discounts()'],
-    'low_stock'  => ['SELECT * FROM fn_low_stock()'],
     'preview'    => ['SELECT * FROM fn_preview_order(?, ?)', ['items', 'discount_id?']],
     'create'     => ['CALL sp_create_order(?,?,?,?,?,?,?,?,false,NULL,NULL,NULL,0)',
         ['@uid', 'order_type', 'discount_id?', 'items', 'payment_method', 'amount_paid', 'provider_ref?', 'client_uuid']],
