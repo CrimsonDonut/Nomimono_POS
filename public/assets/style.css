@@ -1,1 +1,16 @@
-/* Shared NOMI POS styles and role-specific view layouts. */
+:root{--bg:#eef0ec;--paper:#fff;--ink:#22302a;--line:#cdd3cb;--accent:#47655a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 "Instrument Sans",system-ui,sans-serif}
+button,input,select{font:inherit;min-height:48px;padding:8px 14px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:inherit}
+.primary,[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff}button:disabled{opacity:.45}[hidden]{display:none!important}
+header{display:flex;gap:12px;align-items:center;padding:10px 16px;background:var(--paper);border-bottom:1px solid var(--line)}header b{margin-right:auto}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:20px}
+.login{display:grid;place-items:center;min-height:100vh}.login form{width:min(380px,92vw);display:grid;gap:12px}label{display:grid;gap:4px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px;padding:16px;align-content:start}
+#menu button{min-height:110px;text-align:left;display:flex;flex-direction:column;justify-content:space-between}
+.pos main{display:grid;grid-template-columns:1fr 340px;height:calc(100vh - 69px)}section,aside{overflow:auto}nav{display:flex;gap:8px;padding:16px 16px 0}
+aside{display:flex;flex-direction:column;gap:8px;padding:16px;background:var(--paper);border-left:1px solid var(--line)}
+#cart{flex:1;min-height:90px;overflow:auto;list-style:none;margin:0;padding:0}#cart li{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)}#cart span{flex:1}small{display:block}
+.total{display:flex;justify-content:space-between;font-size:1.5rem;margin:0}
+dialog{width:min(420px,92vw);border:0;border-radius:12px}dialog form{display:grid;gap:10px}dialog label{display:flex;gap:8px;align-items:center}menu{display:flex;justify-content:end;gap:8px;padding:0}
+.pending{border-top:6px solid #b98a3c}.preparing{border-top:6px solid #4f7396}.ready{border-top:6px solid var(--accent)}
+@media(max-width:700px){.pos main{display:block;height:auto}}

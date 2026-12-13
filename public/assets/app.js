@@ -1,1 +1,29 @@
-// Shared fetch wrapper, CSRF handling, and offline-order queue/synchronization.
+let csrf='', user=null;
+const $=s=>document.querySelector(s), peso=n=>'₱'+Number(n).toFixed(2);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
+async function session(){const j=await (await fetch('api/auth.php')).json();({csrf,user}=j.data)}
+// body => POST, otherwise GET with params
+async function api(file,body,params){
+  if(body&&!csrf) await session();
+  const r=await fetch(`api/${file}.php`+(params?'?'+new URLSearchParams(params):''),
+    body?{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf},body:JSON.stringify(body)}:{});
+  const j=await r.json();
+  if(!j.ok) throw Object.assign(new Error(j.error),{status:r.status});
+  if(j.data?.csrf) csrf=j.data.csrf;
+  return j.data;
+}
+// randomUUID needs HTTPS; this also works on a LAN tablet
+const uuid=()=>'10000000-1000-4000-8000-100000000000'.replace(/[018]/g,c=>(c^crypto.getRandomValues(new Uint8Array(1))[0]&15>>c/4).toString(16));
+const store={get:(k,d)=>JSON.parse(localStorage.getItem(k))??d,set:(k,v)=>localStorage.setItem(k,JSON.stringify(v))};
+const queueOrder=o=>store.set('queue',[...store.get('queue',[]),o]);
+let syncing=false;
+async function sync(){
+  const q=store.get('queue',[]); if(!q.length||syncing) return; syncing=true;
+  try{await session();const res=await api('pos',{action:'sync',orders:q});
+    const done=new Set(res.filter(r=>r.ok).map(r=>r.client_uuid));
+    store.set('queue',store.get('queue',[]).filter(o=>!done.has(o.client_uuid)));
+    const bad=res.find(r=>!r.ok); if(bad) alert('An offline order did not sync: '+bad.error);
+  }catch(e){}finally{syncing=false;document.dispatchEvent(new Event('synced'))}
+}
+addEventListener('online',sync);
+const logout=async()=>{await api('auth',{action:'logout'});location='index.php'};
