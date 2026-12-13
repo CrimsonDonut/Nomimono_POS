@@ -23,3 +23,4 @@ dialog{width:min(420px,92vw);border:0;border-radius:12px;background:var(--box);c
 .receipt{max-width:340px;margin:auto;padding:16px}#slip{display:block;background:#fff;color:#000;border-radius:8px;padding:16px}#slip small{color:#555}.line{display:flex;justify-content:space-between;gap:12px;margin:4px 0}
 @media(max-width:800px){.pos main,.two{grid-template-columns:1fr;height:auto}.kpis{grid-template-columns:1fr 1fr}}
 @media print{body{background:#fff;color:#000}.card,.scroll{background:none}button,header,.rail,#tabs,#filters,a{display:none!important}.app{padding:0}}
+.state{margin:0;padding:10px;text-align:center;border-radius:8px;background:var(--low);color:var(--mute)}.ready .state{background:var(--accent);color:var(--on);font-weight:600}

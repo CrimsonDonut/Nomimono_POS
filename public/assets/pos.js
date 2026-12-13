@@ -15,7 +15,7 @@ function menu(){
 }
 $('#cats').onclick=e=>{if(e.target.dataset.c!=null){cat=e.target.dataset.c;menu()}};
 function modal(html,ok){
-  dlg.innerHTML=`<form method="dialog">${html}<menu><button value="">Close</button><button value="ok" class="primary">Confirm</button></menu></form>`;
+  dlg.innerHTML=`<form method="dialog">${html}<menu><button type="button" onclick="dlg.close('')">Close</button><button value="ok" class="primary">Confirm</button></menu></form>`;
   dlg.returnValue='';dlg.onclose=()=>dlg.returnValue&&ok(new FormData(dlg.firstChild));dlg.showModal();
 }
 $('#menu').onclick=e=>{const b=e.target.closest('[data-n]');if(!b)return;const i=data.items[b.dataset.n];
@@ -49,7 +49,7 @@ for(const el of [$('#type'),$('#method')]){
 $('#disc').onchange=$('#method').onchange=$('#type').onchange=changed;$('#paid').oninput=draw;
 $('#pay').onclick=async()=>{
   const method=$('#method').value, paid=method==='cash'?+$('#paid').value:total();
-  if(!cart.length||paid<total()) return alert('Add items and enter enough payment.');
+  if(!cart.length||paid<total()) return notify('Add items and enter enough payment.');
   const o={client_uuid:id??=uuid(),order_type:$('#type').value,discount_id:$('#disc').value||null,amount_paid:paid,
     items:cart.map(l=>({item_id:l.item_id,quantity:l.quantity,customization:l.customization,addons:l.addons.map(a=>({addon_id:a.addon_id,quantity:1}))}))};
   $('#pay').disabled=true;
@@ -57,9 +57,9 @@ $('#pay').onclick=async()=>{
     const [r]=await api('pos',{action:'create',...o,payment_method:method,provider_ref:$('#ref').value||null});
     modal(`<h2>Order saved</h2><p>Change ${peso(r.p_change)}</p><a href="receipt.php?order_id=${r.p_order_id}" target="_blank">Print receipt</a>`,()=>{});done();low();
   }catch(e){
-    if(e.status) alert(e.message);
-    else if(method!=='cash') alert('No connection. Only cash works offline.');
-    else{queueOrder({...o,created_at:new Date().toISOString()});alert(`Saved on this tablet. Change ${peso(paid-total())}. Tell the kitchen.`);done()}
+    if(e.status) notify(e.message);
+    else if(method!=='cash') notify('No connection. Only cash works offline.');
+    else{queueOrder({...o,created_at:new Date().toISOString()});notify(`Saved on this tablet. Change ${peso(paid-total())}. Tell the kitchen.`);done()}
   }
   $('#pay').disabled=false;status();
 };
@@ -68,14 +68,14 @@ $('#voidBtn').onclick=async()=>{try{
   const d=new Date().toLocaleDateString('en-CA'), list=await get('orders',{from:d,to:d});
   const open=list.filter(o=>['pending','preparing','ready'].includes(o.status));
   modal(`<h2>Void an order</h2><select name="o" required>${open.map(o=>`<option value="${o.order_id}">${esc(o.order_no)} (${o.status})</option>`).join('')}</select><input name="r" required placeholder="Reason">`,
-    f=>api('pos',{action:'void',order_id:f.get('o'),reason:f.get('r')}).then(()=>alert('Order voided.'),e=>alert(e.message)));
-}catch(e){alert(e.message)}};
+    f=>api('pos',{action:'void',order_id:f.get('o'),reason:f.get('r')}).then(()=>notify('Order voided.'),e=>notify(e.message)));
+}catch(e){notify(e.message)}};
 $('#cashBtn').onclick=async()=>{try{
-  if(store.get('queue',[]).length) return alert('Sync offline orders before the cash report.');
+  if(store.get('queue',[]).length) return notify('Sync offline orders before the cash report.');
   const [r]=await get('cash_expected');
   modal(`<h2>End of day cash</h2><p>Expected ${peso(r.expected_cash)}</p><input name="c" type="number" min="0" step="0.01" required placeholder="Counted cash">`,
-    f=>api('pos',{action:'cash_report',actual_cash:f.get('c')}).then(()=>alert('Saved. Difference '+peso(f.get('c')-r.expected_cash)),e=>alert(e.message)));
-}catch(e){alert(e.message)}};
+    f=>api('pos',{action:'cash_report',actual_cash:f.get('c')}).then(()=>notify('Saved. Difference '+peso(f.get('c')-r.expected_cash)),e=>notify(e.message)));
+}catch(e){notify(e.message)}};
 function status(){const n=store.get('queue',[]).length;$('#net').textContent=(navigator.onLine?'Online':'Offline')+(n?`, ${n} waiting to sync`:'')}
 addEventListener('online',status);addEventListener('offline',status);document.addEventListener('synced',status);
 setInterval(sync,15000);load();
@@ -85,5 +85,5 @@ low(); setInterval(low,60000);
 $('#receiptBtn').onclick=async()=>{try{
   const d=new Date().toLocaleDateString('en-CA'), list=await get('orders',{from:d,to:d});
   modal(`<h2>Today's receipts</h2>${list.map(o=>`<a href="receipt.php?order_id=${o.order_id}" target="_blank">${esc(o.order_no)} ${peso(o.total_amount)}</a>`).join('')||'<p>No orders yet.</p>'}`,()=>{});
-}catch(e){alert(e.message)}};
+}catch(e){notify(e.message)}};
 navigator.serviceWorker?.register('sw.js');

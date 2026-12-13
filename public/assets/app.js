@@ -22,8 +22,17 @@ async function sync(){
   try{await session();const res=await api('pos',{action:'sync',orders:q});
     const done=new Set(res.filter(r=>r.ok).map(r=>r.client_uuid));
     store.set('queue',store.get('queue',[]).filter(o=>!done.has(o.client_uuid)));
-    const bad=res.find(r=>!r.ok); if(bad) alert('An offline order did not sync: '+bad.error);
+    const bad=res.find(r=>!r.ok); if(bad) notify('An offline order did not sync: '+bad.error);
   }catch(e){}finally{syncing=false;document.dispatchEvent(new Event('synced'))}
 }
 addEventListener('online',sync);
 const logout=async()=>{await api('auth',{action:'logout'});location='index.php'};
+// Replaces alert(): one reusable modal, so repeated messages never stack
+function notify(message){
+  let d=$('#notice');
+  if(!d){d=document.createElement('dialog');d.id='notice';d.innerHTML='<form method="dialog"><div></div><menu><button class="primary" autofocus>OK</button></menu></form>';document.body.append(d)}
+  const box=d.querySelector('div');
+  if(!d.open) box.textContent='';
+  if(![...box.children].some(p=>p.textContent===message)){const p=document.createElement('p');p.textContent=message;box.append(p)}
+  if(!d.open) d.showModal();
+}

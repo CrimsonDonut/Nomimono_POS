@@ -85,11 +85,11 @@ function form(title,action,fields,row){
       :`<input name="${k}" value="${esc(v)}" ${req} ${type}>`;
     return `<label>${label(k)}${input}</label>`;
   }).join('');
-  dlg.innerHTML=`<form method="dialog"><h2>${title}</h2>${html||'<p>Are you sure?</p>'}<menu><button value="" formnovalidate>Cancel</button><button value="ok" class="primary">Confirm</button></menu></form>`;
+  dlg.innerHTML=`<form method="dialog"><h2>${title}</h2>${html||'<p>Are you sure?</p>'}<menu><button type="button" onclick="dlg.close('')">Cancel</button><button value="ok" class="primary">Confirm</button></menu></form>`;
   dlg.returnValue='';
   dlg.onclose=async()=>{
     if(!dlg.returnValue) return;
-    try{await api('owner',{...row,...Object.fromEntries(new FormData(dlg.firstChild)),action});show()}catch(e){alert(e.message)}
+    try{await api('owner',{...row,...Object.fromEntries(new FormData(dlg.firstChild)),action});show()}catch(e){notify(e.message)}
   };
   dlg.showModal();
 }
