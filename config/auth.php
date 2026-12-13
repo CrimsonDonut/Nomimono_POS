@@ -39,7 +39,11 @@ function fail(Throwable $e): never {
 function input(): array {
     if ($_SERVER['REQUEST_METHOD'] !== 'POST') return $_GET;
     if (!hash_equals($_SESSION['csrf'], $_SERVER['HTTP_X_CSRF_TOKEN'] ?? '')) respond('Invalid CSRF token', 403);
-    $body = json_decode(file_get_contents('php://input'), true);
+    $raw = file_get_contents('php://input');
+    $body = json_decode($raw, true);
+    if (!is_array($body)) {
+        $body = $_POST;
+    }
     return (is_array($body) ? $body : []) + $_GET;
 }
 
