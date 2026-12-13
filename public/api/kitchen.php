@@ -1,5 +1,4 @@
 <?php
-// Order queue and status updates. Cashiers can only view.
 require __DIR__ . '/../../config/auth.php';
 
 serve(['kitchen', 'cashier', 'owner'], [

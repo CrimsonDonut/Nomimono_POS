@@ -1,4 +1,3 @@
--- Run after nomi_schema_updated.sql (same superuser).
 CREATE OR REPLACE FUNCTION fn_list_categories() RETURNS SETOF categories LANGUAGE sql STABLE SECURITY DEFINER
 SET search_path = public, pg_temp AS 'SELECT * FROM categories ORDER BY category_name';
 CREATE OR REPLACE FUNCTION fn_list_menu() RETURNS SETOF menu_items LANGUAGE sql STABLE SECURITY DEFINER
@@ -22,7 +21,6 @@ GRANT EXECUTE ON ROUTINE fn_list_categories TO nomi_cashier, nomi_owner;
 GRANT EXECUTE ON ROUTINE fn_list_menu, fn_list_ingredients, fn_list_recipe, fn_list_addons,
     fn_list_discounts, fn_list_expenses, fn_list_users TO nomi_owner;
 
--- kitchen queue now includes add-ons (same signature, so existing grants stay)
 CREATE OR REPLACE FUNCTION fn_kitchen_queue()
 RETURNS TABLE (order_id INT, order_no VARCHAR, order_type VARCHAR, status VARCHAR, created_at TIMESTAMPTZ, items TEXT)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
@@ -40,5 +38,4 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
     ORDER BY o.created_at;
 $$;
 
--- kitchen staff see the low-stock alert
 GRANT EXECUTE ON ROUTINE fn_low_stock() TO nomi_kitchen;

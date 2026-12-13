@@ -1,4 +1,4 @@
-<?php // Icon rail and top bar shared by the signed-in pages.
+<?php
 function rail(string $active, string $crumb, string $extra = ''): void {
     $u = $_SESSION['user'];
     $links = ['dashboard' => ['owner.php#Dashboard', 'Dashboard', ['owner']],

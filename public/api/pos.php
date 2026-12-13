@@ -1,5 +1,4 @@
 <?php
-// Cashier: menu, orders, payments, offline sync, voiding, cash report.
 require __DIR__ . '/../../config/auth.php';
 
 serve(['cashier', 'owner'], [
@@ -13,13 +12,13 @@ serve(['cashier', 'owner'], [
         ['@uid', 'order_type', 'discount_id?', 'items', 'payment_method', 'amount_paid', 'provider_ref?', 'client_uuid']],
     'orders'     => ['SELECT * FROM fn_search_orders(?,?,?,?,COALESCE(?::int,50))',
         ['order_no?', 'status?', 'from?', 'to?', 'limit?']],
-    'order'      => function (PDO $pdo, array $in) {   // receipt data
+    'order'      => function (PDO $pdo, array $in) {
         $id = args(['order_id'], $in);
         return ['summary' => run($pdo, 'SELECT * FROM fn_order_summary(?)', $id)[0] ?? null,
                 'items'   => run($pdo, 'SELECT * FROM fn_order_details(?)', $id)];
     },
     'void'       => ['CALL sp_void_order(?,?,?)', ['order_id', '@uid', 'reason']],
-    'sync'       => function (PDO $pdo, array $in) {   // one result per offline order
+    'sync'       => function (PDO $pdo, array $in) {
         require_post();
         $results = [];
         foreach ((array) ($in['orders'] ?? []) as $o) {

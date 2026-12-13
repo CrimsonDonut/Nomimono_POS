@@ -1,5 +1,4 @@
 <?php
-// Owner: menu, recipes, inventory, expenses, discounts, staff, reports.
 require __DIR__ . '/../../config/auth.php';
 
 $actions = [
@@ -35,7 +34,6 @@ $actions = [
     'user_deactivate' => ['CALL sp_deactivate_user(?,?)', ['user_id', '@uid']],
 ];
 
-// date-range reports: ?action=<name>&from=YYYY-MM-DD&to=YYYY-MM-DD
 foreach (['profit' => 'fn_profit_report', 'sales' => 'fn_sales_report', 'by_category' => 'fn_sales_by_category',
           'by_type' => 'fn_sales_by_order_type', 'by_payment' => 'fn_sales_by_payment', 'by_hour' => 'fn_sales_by_hour',
           'addon_sales' => 'fn_addon_sales', 'voided' => 'fn_voided_orders',

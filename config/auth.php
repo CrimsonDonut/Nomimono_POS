@@ -1,5 +1,4 @@
 <?php
-// Session, role guards, CSRF and the shared JSON action runner.
 require_once __DIR__ . '/db.php';
 
 session_start(['cookie_httponly' => true, 'cookie_samesite' => 'Lax', 'use_strict_mode' => true,
@@ -14,7 +13,6 @@ function respond($data, int $code = 200): never {
     exit;
 }
 
-// Use at the top of pages: require_page('cashier', 'owner');
 function require_page(string ...$roles): void {
     if (!in_array($_SESSION['user']['role'] ?? null, $roles, true)) {
         header('Location: index.php');
@@ -22,7 +20,6 @@ function require_page(string ...$roles): void {
     }
 }
 
-// Message that is safe to show the user, or null
 function db_message(Throwable $e): ?string {
     $safe = $e instanceof PDOException && preg_match('/^(P0001|22|23|42501|28000)/', (string) $e->getCode());
     return $safe && preg_match('/ERROR:\s*(.+)/', $e->getMessage(), $m) ? $m[1] : null;
@@ -53,7 +50,6 @@ function run(PDO $pdo, string $sql, array $params = []): array {
     return $st->columnCount() ? $st->fetchAll() : [];
 }
 
-// '@uid' = signed-in user; trailing '?' = optional field
 function args(array $names, array $in): array {
     return array_map(function ($name) use ($in) {
         if ($name === '@uid') return $_SESSION['user']['user_id'];
@@ -68,7 +64,6 @@ function require_post(): void {
     if ($_SERVER['REQUEST_METHOD'] !== 'POST') respond('Use POST', 405);
 }
 
-// $actions: name => [sql, fields] or function (PDO $pdo, array $in)
 function serve(array $roles, array $actions): never {
     try {
         $user = $_SESSION['user'] ?? null;

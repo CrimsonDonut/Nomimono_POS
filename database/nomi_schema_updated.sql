@@ -1,32 +1,15 @@
--- =====================================================================
--- NOMI : PostgreSQL schema + programmability + security  (staff-only POS)
--- Follows the group's SAD paper: 14 tables + audit_logs (added for the DBA rubric).
--- Rubric map:
---   1 generate_series  -> nomi_seed.sql
---   2 indexes          -> section 2
---   3 functions        -> section 5
---   4 procedures       -> section 6
---   5 roles/GRANT      -> section 7
---   6 triggers         -> section 4
---   7 HA               -> nomi_ha_guide.md
--- Run as a superuser (e.g. postgres) on an empty database.
--- =====================================================================
 
-CREATE EXTENSION IF NOT EXISTS pgcrypto;   -- password hashing (crypt / gen_salt)
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
 
--- New functions/procedures are NOT executable by PUBLIC by default
 ALTER DEFAULT PRIVILEGES REVOKE EXECUTE ON ROUTINES FROM PUBLIC;
 
--- =====================================================================
--- 1. TABLES
--- =====================================================================
 CREATE TABLE users (
     user_id        SERIAL PRIMARY KEY,
     full_name      VARCHAR(100) NOT NULL,
     username       VARCHAR(50)  NOT NULL UNIQUE,
     password_hash  TEXT NOT NULL,
     role           VARCHAR(10)  NOT NULL CHECK (role IN ('owner','cashier','kitchen')),
-    is_active      BOOLEAN NOT NULL DEFAULT TRUE            -- added: deactivate instead of delete
+    is_active      BOOLEAN NOT NULL DEFAULT TRUE
 );
 
 CREATE TABLE categories (
@@ -51,7 +34,6 @@ CREATE TABLE ingredients (
     cost_per_unit    NUMERIC(10,4) NOT NULL DEFAULT 0 CHECK (cost_per_unit >= 0)
 );
 
--- ingredients used by ONE unit of a menu item
 CREATE TABLE recipes (
     item_id        INT NOT NULL REFERENCES menu_items(item_id) ON DELETE CASCADE,
     ingredient_id  INT NOT NULL REFERENCES ingredients(ingredient_id),
@@ -59,7 +41,6 @@ CREATE TABLE recipes (
     PRIMARY KEY (item_id, ingredient_id)
 );
 
--- add-ons are offered per category; the ingredient link is optional
 CREATE TABLE addons (
     addon_id       SERIAL PRIMARY KEY,
     category_id    INT NOT NULL REFERENCES categories(category_id),
@@ -71,7 +52,6 @@ CREATE TABLE addons (
     UNIQUE (category_id, addon_name)
 );
 
--- discounts the owner controls and the cashier applies (Senior, PWD, promo ...)
 CREATE TABLE discounts (
     discount_id    SERIAL PRIMARY KEY,
     discount_name  VARCHAR(100) NOT NULL,
@@ -84,38 +64,36 @@ CREATE TABLE discounts (
 
 CREATE TABLE orders (
     order_id           SERIAL PRIMARY KEY,
-    client_uuid        UUID NOT NULL UNIQUE,                -- made on the device: duplicate-safe sync
-    order_no           VARCHAR(20) NOT NULL UNIQUE,         -- number shown to staff/customer
-    user_id            INT NOT NULL REFERENCES users(user_id),      -- cashier who took the order
+    client_uuid        UUID NOT NULL UNIQUE,
+    order_no           VARCHAR(20) NOT NULL UNIQUE,
+    user_id            INT NOT NULL REFERENCES users(user_id),
     discount_id        INT REFERENCES discounts(discount_id),
     order_type         VARCHAR(10) NOT NULL CHECK (order_type IN ('dine_in','takeout')),
     status             VARCHAR(10) NOT NULL DEFAULT 'pending'
                        CHECK (status IN ('pending','preparing','ready','completed','voided')),
-    is_offline         BOOLEAN NOT NULL DEFAULT FALSE,      -- taken while the internet was down
+    is_offline         BOOLEAN NOT NULL DEFAULT FALSE,
     voided_by_user_id  INT REFERENCES users(user_id),
     void_reason        VARCHAR(200),
     voided_at          TIMESTAMPTZ,
     discount_amount    NUMERIC(10,2) NOT NULL DEFAULT 0 CHECK (discount_amount >= 0),
     total_amount       NUMERIC(10,2) NOT NULL DEFAULT 0 CHECK (total_amount >= 0),
     created_at         TIMESTAMPTZ NOT NULL DEFAULT now(),
-    synced_at          TIMESTAMPTZ,                         -- when an offline order reached the database
+    synced_at          TIMESTAMPTZ,
     CONSTRAINT chk_void CHECK ((status = 'voided') = (voided_at IS NOT NULL)
         AND (status <> 'voided' OR (void_reason IS NOT NULL AND voided_by_user_id IS NOT NULL))),
     CONSTRAINT chk_offline_synced CHECK (NOT is_offline OR synced_at IS NOT NULL)
 );
 
--- line_total = quantity * (unit_price + this line's add-ons)   (kept by trigger)
 CREATE TABLE order_items (
     order_item_id  SERIAL PRIMARY KEY,
     order_id       INT NOT NULL REFERENCES orders(order_id) ON DELETE CASCADE,
     item_id        INT NOT NULL REFERENCES menu_items(item_id),
     quantity       INT NOT NULL CHECK (quantity > 0),
     unit_price     NUMERIC(10,2) NOT NULL,
-    customization  VARCHAR(200),                            -- "less sugar", "no ice" ...
+    customization  VARCHAR(200),
     line_total     NUMERIC(10,2) NOT NULL DEFAULT 0
 );
 
--- add-on quantity is PER UNIT of the order line
 CREATE TABLE order_item_addons (
     order_item_addon_id SERIAL PRIMARY KEY,
     order_item_id       INT NOT NULL REFERENCES order_items(order_item_id) ON DELETE CASCADE,
@@ -125,7 +103,6 @@ CREATE TABLE order_item_addons (
     UNIQUE (order_item_id, addon_id)
 );
 
--- one payment per order (1:1 in the ERD); card / e-wallet are processed by the provider
 CREATE TABLE payments (
     payment_id     SERIAL PRIMARY KEY,
     order_id       INT NOT NULL UNIQUE REFERENCES orders(order_id),
@@ -134,24 +111,23 @@ CREATE TABLE payments (
     change_given   NUMERIC(10,2) NOT NULL DEFAULT 0,
     status         VARCHAR(10) NOT NULL DEFAULT 'paid'
                    CHECK (status IN ('pending','paid','failed','refunded')),
-    provider_ref   VARCHAR(100),                            -- reference from the payment provider
+    provider_ref   VARCHAR(100),
     paid_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
     CHECK (method = 'cash' OR provider_ref IS NOT NULL)
 );
 
--- every stock movement: stock-in, usage, waste, count, void return
 CREATE TABLE inventory_logs (
     log_id         SERIAL PRIMARY KEY,
     ingredient_id  INT NOT NULL REFERENCES ingredients(ingredient_id),
     user_id        INT NOT NULL REFERENCES users(user_id),
     order_id       INT REFERENCES orders(order_id),
     log_type       VARCHAR(10) NOT NULL CHECK (log_type IN ('stock_in','usage','waste','count','void')),
-    quantity       NUMERIC(12,3) NOT NULL,                  -- + added, - removed (count: actual - expected)
-    unit_cost      NUMERIC(10,4),                           -- stock_in
-    supplier       VARCHAR(100),                            -- stock_in
-    cause          VARCHAR(200),                            -- waste
-    expected_qty   NUMERIC(12,3),                           -- count
-    actual_qty     NUMERIC(12,3),                           -- count
+    quantity       NUMERIC(12,3) NOT NULL,
+    unit_cost      NUMERIC(10,4),
+    supplier       VARCHAR(100),
+    cause          VARCHAR(200),
+    expected_qty   NUMERIC(12,3),
+    actual_qty     NUMERIC(12,3),
     created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
     CHECK (log_type <> 'waste' OR cause IS NOT NULL),
     CHECK (log_type <> 'count' OR (expected_qty IS NOT NULL AND actual_qty IS NOT NULL))
@@ -166,7 +142,6 @@ CREATE TABLE expenses (
     expense_date   DATE NOT NULL DEFAULT CURRENT_DATE
 );
 
--- end-of-day cash report: expected cash vs counted cash (one per cashier per day)
 CREATE TABLE cash_reports (
     report_id      SERIAL PRIMARY KEY,
     user_id        INT NOT NULL REFERENCES users(user_id),
@@ -177,7 +152,6 @@ CREATE TABLE cash_reports (
     UNIQUE (user_id, report_date)
 );
 
--- added for the DBA rubric: filled automatically by triggers
 CREATE TABLE audit_logs (
     audit_id       BIGSERIAL PRIMARY KEY,
     table_name     VARCHAR(50) NOT NULL,
@@ -185,23 +159,18 @@ CREATE TABLE audit_logs (
     action         VARCHAR(12) NOT NULL CHECK (action IN ('INSERT','UPDATE','DELETE','LOW_STOCK')),
     old_data       JSONB,
     new_data       JSONB,
-    changed_by     INT,                                      -- NOMI user (set by the procedures)
-    db_user        TEXT NOT NULL DEFAULT session_user,       -- PostgreSQL login
+    changed_by     INT,
+    db_user        TEXT NOT NULL DEFAULT session_user,
     changed_at     TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
--- =====================================================================
--- 2. INDEXES  (foreign keys are not indexed automatically in PostgreSQL)
--- =====================================================================
--- sales dashboard: every non-voided order by date, index-only scan on date + total
 CREATE INDEX idx_orders_sales_date    ON orders (created_at) INCLUDE (total_amount)
     WHERE status <> 'voided';
--- kitchen queue: tiny partial index, stays fast with millions of old orders
 CREATE INDEX idx_orders_active_queue  ON orders (created_at)
     WHERE status IN ('pending','preparing','ready');
 CREATE INDEX idx_orders_voided        ON orders (created_at) WHERE status = 'voided';
-CREATE INDEX idx_orders_user_date     ON orders (user_id, created_at);      -- cashier + cash report
-CREATE INDEX idx_orders_no_prefix     ON orders (order_no varchar_pattern_ops);  -- order number lookup
+CREATE INDEX idx_orders_user_date     ON orders (user_id, created_at);
+CREATE INDEX idx_orders_no_prefix     ON orders (order_no varchar_pattern_ops);
 CREATE INDEX idx_orders_discount      ON orders (discount_id) WHERE discount_id IS NOT NULL;
 
 CREATE INDEX idx_order_items_order    ON order_items (order_id) INCLUDE (item_id, quantity, line_total);
@@ -215,12 +184,7 @@ CREATE INDEX idx_expenses_date        ON expenses (expense_date);
 CREATE INDEX idx_cash_reports_date    ON cash_reports (report_date);
 CREATE INDEX idx_audit_record         ON audit_logs (table_name, record_id);
 CREATE INDEX idx_audit_date           ON audit_logs (changed_at);
--- payments.order_id, orders.client_uuid, orders.order_no are already indexed by their UNIQUE constraints
 
--- =====================================================================
--- 3. INTERNAL HELPERS (not granted to any application role)
--- =====================================================================
--- Discount value for a subtotal (percent or fixed, never more than the subtotal)
 CREATE FUNCTION fn_discount_amount(p_discount_id INT, p_subtotal NUMERIC)
 RETURNS NUMERIC
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
@@ -231,7 +195,6 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
         FROM discounts d WHERE d.discount_id = p_discount_id), 0);
 $$;
 
--- Ingredients consumed by an order = recipes of its items + its add-ons
 CREATE FUNCTION fn_order_ingredient_usage(p_order_id INT)
 RETURNS TABLE (ingredient_id INT, used NUMERIC)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
@@ -250,7 +213,6 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
     GROUP BY u.ingredient_id;
 $$;
 
--- Checks that the NOMI user is active and has one of the allowed roles
 CREATE FUNCTION fn_assert_role(p_user_id INT, p_roles TEXT[])
 RETURNS VOID
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
@@ -263,13 +225,9 @@ BEGIN
     IF NOT (v_role = ANY (p_roles)) THEN
         RAISE EXCEPTION 'Role "%" is not allowed to do this', v_role USING ERRCODE = '42501';
     END IF;
-    PERFORM set_config('nomi.user_id', p_user_id::TEXT, true);   -- read by the audit trigger
+    PERFORM set_config('nomi.user_id', p_user_id::TEXT, true);
 END $$;
 
--- =====================================================================
--- 4. TRIGGERS
--- =====================================================================
--- 4.1 AUTOMATIC ORDER NUMBER  (YYMMDD-0000123), unless the offline device supplied one
 CREATE FUNCTION fn_trg_order_no() RETURNS trigger
 LANGUAGE plpgsql AS $$
 BEGIN
@@ -281,7 +239,6 @@ END $$;
 CREATE TRIGGER trg_order_no BEFORE INSERT ON orders
     FOR EACH ROW EXECUTE FUNCTION fn_trg_order_no();
 
--- 4.2 AUDIT LOGGING (generic)
 CREATE FUNCTION fn_trg_audit() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
 DECLARE v_by INT := NULLIF(current_setting('nomi.user_id', true), '')::INT;
@@ -312,7 +269,6 @@ CREATE TRIGGER trg_audit_cash      AFTER INSERT OR UPDATE OR DELETE ON cash_repo
     FOR EACH ROW EXECUTE FUNCTION fn_trg_audit('report_id');
 CREATE TRIGGER trg_audit_ingr_ins  AFTER INSERT OR DELETE ON ingredients
     FOR EACH ROW EXECUTE FUNCTION fn_trg_audit('ingredient_id');
--- stock levels are already tracked by inventory_logs; audit only definition changes
 CREATE TRIGGER trg_audit_ingr_upd  AFTER UPDATE ON ingredients
     FOR EACH ROW WHEN (OLD.ingredient_name IS DISTINCT FROM NEW.ingredient_name
                     OR OLD.reorder_level   IS DISTINCT FROM NEW.reorder_level
@@ -322,7 +278,6 @@ CREATE TRIGGER trg_audit_orders    AFTER UPDATE ON orders
     FOR EACH ROW WHEN (OLD.status IS DISTINCT FROM NEW.status)
     EXECUTE FUNCTION fn_trg_audit('order_id');
 
--- 4.3 AUTOMATIC CALCULATIONS: line totals, discount and order total
 CREATE FUNCTION fn_trg_line_total() RETURNS trigger
 LANGUAGE plpgsql AS $$
 BEGIN
@@ -336,7 +291,7 @@ CREATE TRIGGER trg_line_total BEFORE INSERT OR UPDATE ON order_items
 
 CREATE FUNCTION fn_trg_addon_recalc() RETURNS trigger
 LANGUAGE plpgsql AS $$
-BEGIN   -- touching the parent line re-fires fn_trg_line_total
+BEGIN
     UPDATE order_items SET quantity = quantity
      WHERE order_item_id = COALESCE(NEW.order_item_id, OLD.order_item_id);
     RETURN NULL;
@@ -358,7 +313,6 @@ END $$;
 CREATE TRIGGER trg_order_total AFTER INSERT OR UPDATE OR DELETE ON order_items
     FOR EACH ROW EXECUTE FUNCTION fn_trg_order_total();
 
--- 4.4 DATA VALIDATION: allowed order status flow
 CREATE FUNCTION fn_trg_status_guard() RETURNS trigger
 LANGUAGE plpgsql AS $$
 BEGIN
@@ -375,7 +329,6 @@ CREATE TRIGGER trg_status_guard BEFORE UPDATE OF status ON orders
     FOR EACH ROW WHEN (OLD.status IS DISTINCT FROM NEW.status)
     EXECUTE FUNCTION fn_trg_status_guard();
 
--- 4.5 INVENTORY ADJUSTMENT: deduct ingredients as each order line / add-on is saved
 CREATE FUNCTION fn_trg_deduct_item() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
 DECLARE v_user INT;
@@ -403,7 +356,7 @@ BEGIN
       FROM addons a, order_items oi JOIN orders o ON o.order_id = oi.order_id
      WHERE a.addon_id = NEW.addon_id AND oi.order_item_id = NEW.order_item_id;
     IF v_ing IS NOT NULL AND v_qty > 0 THEN
-        v_used := v_qty * NEW.quantity * v_used;        -- v_used held the line quantity
+        v_used := v_qty * NEW.quantity * v_used;
         UPDATE ingredients SET stock_qty = stock_qty - v_used WHERE ingredient_id = v_ing;
         INSERT INTO inventory_logs (ingredient_id, user_id, order_id, log_type, quantity)
         VALUES (v_ing, v_user, v_order, 'usage', -v_used);
@@ -413,7 +366,6 @@ END $$;
 CREATE TRIGGER trg_deduct_addon AFTER INSERT ON order_item_addons
     FOR EACH ROW EXECUTE FUNCTION fn_trg_deduct_addon();
 
--- 4.6 INVENTORY ADJUSTMENT: a voided order returns its ingredients
 CREATE FUNCTION fn_trg_restore_stock() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
 BEGIN
@@ -431,7 +383,6 @@ CREATE TRIGGER trg_restore_stock AFTER UPDATE OF status ON orders
     FOR EACH ROW WHEN (NEW.status = 'voided' AND OLD.status <> 'voided')
     EXECUTE FUNCTION fn_trg_restore_stock();
 
--- 4.7 TRANSACTION MONITORING: low-stock alert
 CREATE FUNCTION fn_trg_low_stock() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
 BEGIN
@@ -445,8 +396,6 @@ CREATE TRIGGER trg_low_stock AFTER UPDATE OF stock_qty ON ingredients
     FOR EACH ROW WHEN (NEW.stock_qty <= NEW.reorder_level AND OLD.stock_qty > OLD.reorder_level)
     EXECUTE FUNCTION fn_trg_low_stock();
 
--- 4.8 KITCHEN QUEUE REFRESH (NFR: new orders reach the kitchen within 5 seconds)
--- The kitchen screen does LISTEN nomi_orders and reloads fn_kitchen_queue() when notified.
 CREATE FUNCTION fn_trg_notify_order() RETURNS trigger
 LANGUAGE plpgsql AS $$
 BEGIN
@@ -457,9 +406,6 @@ END $$;
 CREATE TRIGGER trg_notify_order AFTER INSERT OR UPDATE OF status ON orders
     FOR EACH ROW EXECUTE FUNCTION fn_trg_notify_order();
 
--- =====================================================================
--- 5. FUNCTIONS FOR DATA RETRIEVAL
--- =====================================================================
 CREATE FUNCTION fn_login(p_username VARCHAR, p_password TEXT)
 RETURNS TABLE (user_id INT, full_name VARCHAR, role VARCHAR)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
@@ -502,7 +448,6 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
     FROM discounts d WHERE d.is_active ORDER BY d.discount_name;
 $$;
 
--- total and discount BEFORE saving (the POS screen); same JSON as sp_create_order
 CREATE FUNCTION fn_preview_order(p_items JSONB, p_discount_id INT DEFAULT NULL)
 RETURNS TABLE (subtotal NUMERIC, discount_amount NUMERIC, total NUMERIC)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
@@ -518,7 +463,6 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
     FROM s;
 $$;
 
--- recomputes a saved order's total from its lines (used to verify stored totals)
 CREATE FUNCTION fn_calculate_order_total(p_order_id INT)
 RETURNS NUMERIC
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
@@ -544,7 +488,6 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
     ORDER BY oi.order_item_id;
 $$;
 
--- bill / receipt header for one order
 CREATE FUNCTION fn_order_summary(p_order_id INT)
 RETURNS TABLE (order_no VARCHAR, created_at TIMESTAMPTZ, cashier VARCHAR, order_type VARCHAR, status VARCHAR,
                subtotal NUMERIC, discount_name VARCHAR, discount_amount NUMERIC, total_amount NUMERIC,
@@ -573,7 +516,6 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
     ORDER BY o.created_at;
 $$;
 
--- find orders by number prefix, status and date range
 CREATE FUNCTION fn_search_orders(p_order_no VARCHAR DEFAULT NULL, p_status VARCHAR DEFAULT NULL,
                                  p_from DATE DEFAULT NULL, p_to DATE DEFAULT NULL, p_limit INT DEFAULT 50)
 RETURNS TABLE (order_id INT, order_no VARCHAR, order_type VARCHAR, status VARCHAR,
@@ -589,7 +531,6 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
     LIMIT p_limit;
 $$;
 
--- ----- dashboard (sales = every order that was not voided) -----
 CREATE FUNCTION fn_sales_report(p_from DATE, p_to DATE)
 RETURNS TABLE (sales_date DATE, total_orders BIGINT, total_sales NUMERIC, avg_order NUMERIC)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
@@ -680,7 +621,6 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
     ORDER BY o.created_at DESC;
 $$;
 
--- sales, food cost (items + add-ons at current ingredient cost), expenses, net profit
 CREATE FUNCTION fn_profit_report(p_from DATE, p_to DATE)
 RETURNS TABLE (total_sales NUMERIC, food_cost NUMERIC, gross_profit NUMERIC,
                total_expenses NUMERIC, net_profit NUMERIC)
@@ -732,7 +672,6 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
     ORDER BY m.item_name;
 $$;
 
--- stock counts: expected vs actual
 CREATE FUNCTION fn_stock_count_variance(p_from DATE, p_to DATE)
 RETURNS TABLE (counted_at TIMESTAMPTZ, ingredient_name VARCHAR, expected_qty NUMERIC, actual_qty NUMERIC,
                variance NUMERIC, counted_by VARCHAR)
@@ -745,7 +684,6 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
     ORDER BY l.created_at DESC;
 $$;
 
--- cash the cashier should have for a day = cash received minus change, voided orders excluded
 CREATE FUNCTION fn_cash_expected(p_user_id INT, p_date DATE)
 RETURNS NUMERIC
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
@@ -778,15 +716,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
     LIMIT p_limit;
 $$;
 
--- =====================================================================
--- 6. STORED PROCEDURES (all create / update / delete operations)
--- Every procedure validates its input, raises clear exceptions and runs as one
--- transaction: any error rolls the whole CALL back (no half-saved orders).
--- =====================================================================
 
--- ---- orders -----------------------------------------------------------
--- internal: adds items (+ add-ons) from JSON to an order
--- p_items = [{"item_id":3,"quantity":2,"customization":"less sugar","addons":[{"addon_id":1,"quantity":1}]}]
 CREATE PROCEDURE sp_add_order_items(p_order_id INT, p_items JSONB)
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
 DECLARE
@@ -820,10 +750,6 @@ BEGIN
     END LOOP;
 END $$;
 
--- cashier: saves the order AND its payment in one transaction, returns the change.
---   online POS : goes to the kitchen queue as 'pending'
---   offline POS: p_is_offline = TRUE, cash only, saved as 'completed' (already served by hand).
---                Calling it again with the same client_uuid is safe: no duplicate order.
 CREATE PROCEDURE sp_create_order(p_user_id INT, p_order_type VARCHAR, p_discount_id INT, p_items JSONB,
         p_payment_method VARCHAR, p_amount_paid NUMERIC, p_provider_ref VARCHAR DEFAULT NULL,
         p_client_uuid UUID DEFAULT NULL, p_is_offline BOOLEAN DEFAULT FALSE,
@@ -848,7 +774,6 @@ BEGIN
         RAISE EXCEPTION 'Discount % does not exist or is not active', p_discount_id;
     END IF;
 
-    -- already saved (duplicate sync)? return the existing order
     SELECT o.order_id INTO p_order_id FROM orders o WHERE o.client_uuid = v_uuid;
     IF FOUND THEN
         SELECT COALESCE(p.change_given, 0) INTO p_change FROM payments p WHERE p.order_id = p_order_id;
@@ -862,7 +787,7 @@ BEGIN
             COALESCE(p_created_at, now()), CASE WHEN p_is_offline THEN now() END)
     RETURNING order_id INTO p_order_id;
 
-    CALL sp_add_order_items(p_order_id, p_items);     -- totals + stock deduction happen via triggers
+    CALL sp_add_order_items(p_order_id, p_items);
 
     SELECT o.total_amount INTO v_total FROM orders o WHERE o.order_id = p_order_id;
     IF p_amount_paid IS NULL OR p_amount_paid < v_total THEN
@@ -881,7 +806,6 @@ EXCEPTION WHEN unique_violation THEN
     RAISE EXCEPTION 'Order number "%" is already used', p_order_no;
 END $$;
 
--- kitchen / cashier / owner: pending > preparing > ready > completed
 CREATE PROCEDURE sp_update_order_status(p_order_id INT, p_new_status VARCHAR, p_user_id INT)
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
 BEGIN
@@ -889,12 +813,10 @@ BEGIN
     IF p_new_status NOT IN ('preparing','ready','completed') THEN
         RAISE EXCEPTION 'Status must be preparing, ready or completed (use sp_void_order to void)';
     END IF;
-    UPDATE orders SET status = p_new_status WHERE order_id = p_order_id;    -- guarded by trigger
+    UPDATE orders SET status = p_new_status WHERE order_id = p_order_id;
     IF NOT FOUND THEN RAISE EXCEPTION 'Order % does not exist', p_order_id; END IF;
 END $$;
 
--- cashier / owner: void an order before it is completed. A reason is required.
--- The trigger returns the ingredients; the order is excluded from all sales reports.
 CREATE PROCEDURE sp_void_order(p_order_id INT, p_user_id INT, p_reason VARCHAR)
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
 BEGIN
@@ -902,12 +824,11 @@ BEGIN
     IF COALESCE(trim(p_reason), '') = '' THEN RAISE EXCEPTION 'A reason is required to void an order'; END IF;
     UPDATE orders SET status = 'voided', voided_by_user_id = p_user_id,
            void_reason = trim(p_reason), voided_at = now()
-     WHERE order_id = p_order_id;                                          -- guarded by trigger
+     WHERE order_id = p_order_id;
     IF NOT FOUND THEN RAISE EXCEPTION 'Order % does not exist', p_order_id; END IF;
     UPDATE payments SET status = 'refunded' WHERE order_id = p_order_id AND status = 'paid';
 END $$;
 
--- end-of-day cash report: the database computes the expected cash
 CREATE PROCEDURE sp_create_cash_report(p_user_id INT, p_report_date DATE, p_actual_cash NUMERIC,
         INOUT p_report_id INT DEFAULT NULL)
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
@@ -922,7 +843,6 @@ EXCEPTION WHEN unique_violation THEN
     RAISE EXCEPTION 'A cash report for % already exists for this cashier', p_report_date;
 END $$;
 
--- ---- menu, add-ons, recipes, discounts ----------------------------------
 CREATE PROCEDURE sp_create_menu_item(p_category_id INT, p_item_name VARCHAR, p_price NUMERIC,
         p_user_id INT, INOUT p_item_id INT DEFAULT NULL)
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
@@ -950,7 +870,6 @@ EXCEPTION WHEN foreign_key_violation THEN
     RAISE EXCEPTION 'Category % does not exist', p_category_id;
 END $$;
 
--- deletes the item, or hides it when it already has sales history
 CREATE PROCEDURE sp_delete_menu_item(p_item_id INT, p_user_id INT)
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
 BEGIN
@@ -1037,7 +956,6 @@ EXCEPTION WHEN check_violation THEN
     RAISE EXCEPTION 'Invalid discount value (a percent discount cannot exceed 100)';
 END $$;
 
--- deletes the discount, or switches it off when orders already used it
 CREATE PROCEDURE sp_delete_discount(p_discount_id INT, p_user_id INT)
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
 BEGIN
@@ -1053,7 +971,6 @@ BEGIN
     END IF;
 END $$;
 
--- ---- inventory ----------------------------------------------------------
 CREATE PROCEDURE sp_create_ingredient(p_name VARCHAR, p_unit VARCHAR, p_stock_qty NUMERIC,
         p_reorder_level NUMERIC, p_cost_per_unit NUMERIC, p_user_id INT, INOUT p_ingredient_id INT DEFAULT NULL)
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
@@ -1086,7 +1003,6 @@ BEGIN
     IF NOT FOUND THEN RAISE EXCEPTION 'Ingredient % does not exist', p_ingredient_id; END IF;
 END $$;
 
--- stock-in with quantity and cost per unit; the ingredient cost becomes a weighted average
 CREATE PROCEDURE sp_stock_in(p_ingredient_id INT, p_quantity NUMERIC, p_unit_cost NUMERIC,
         p_supplier VARCHAR, p_user_id INT)
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
@@ -1107,7 +1023,6 @@ BEGIN
     VALUES (p_ingredient_id, p_user_id, 'stock_in', p_quantity, p_unit_cost, NULLIF(trim(p_supplier), ''));
 END $$;
 
--- lost or spoiled stock; the cause is required
 CREATE PROCEDURE sp_record_waste(p_ingredient_id INT, p_quantity NUMERIC, p_cause VARCHAR, p_user_id INT)
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
 DECLARE v_stock NUMERIC;
@@ -1123,7 +1038,6 @@ BEGIN
     VALUES (p_ingredient_id, p_user_id, 'waste', -p_quantity, trim(p_cause));
 END $$;
 
--- stock count: compares expected (system) with actual, then sets stock to the actual count
 CREATE PROCEDURE sp_count_stock(p_ingredient_id INT, p_actual_qty NUMERIC, p_user_id INT)
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
 DECLARE v_expected NUMERIC;
@@ -1137,7 +1051,6 @@ BEGIN
     VALUES (p_ingredient_id, p_user_id, 'count', p_actual_qty - v_expected, v_expected, p_actual_qty);
 END $$;
 
--- ---- expenses and users ---------------------------------------------------
 CREATE PROCEDURE sp_create_expense(p_user_id INT, p_category VARCHAR, p_description VARCHAR, p_amount NUMERIC,
         p_expense_date DATE DEFAULT CURRENT_DATE, INOUT p_expense_id INT DEFAULT NULL)
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
@@ -1182,11 +1095,6 @@ BEGIN
     IF NOT FOUND THEN RAISE EXCEPTION 'User % does not exist', p_user_id; END IF;
 END $$;
 
--- =====================================================================
--- 7. ROLES, GRANT AND REVOKE  (least privilege)
--- Nobody gets direct table access. Every role works only through
--- functions/procedures, which run as the table owner (SECURITY DEFINER).
--- =====================================================================
 DO $$
 DECLARE r TEXT;
 BEGIN
@@ -1195,17 +1103,14 @@ BEGIN
             EXECUTE format('CREATE ROLE %I NOLOGIN', r);
         END IF;
     END LOOP;
-    -- demo login roles (CHANGE THE PASSWORDS before real use)
     IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'owner_user')   THEN CREATE ROLE owner_user   LOGIN PASSWORD 'owner_pw'   IN ROLE nomi_owner;   END IF;
     IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'cashier_user') THEN CREATE ROLE cashier_user LOGIN PASSWORD 'cashier_pw' IN ROLE nomi_cashier; END IF;
     IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'kitchen_user') THEN CREATE ROLE kitchen_user LOGIN PASSWORD 'kitchen_pw' IN ROLE nomi_kitchen; END IF;
     IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'auth_app')     THEN CREATE ROLE auth_app     LOGIN PASSWORD 'auth_pw'     IN ROLE nomi_auth;    END IF;
 END $$;
 
--- the owner can do everything a cashier and kitchen staff can do
 GRANT nomi_cashier, nomi_kitchen TO nomi_owner;
 
--- close everything first
 REVOKE ALL ON ALL TABLES    IN SCHEMA public FROM PUBLIC;
 REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM PUBLIC;
 REVOKE ALL ON ALL ROUTINES  IN SCHEMA public FROM PUBLIC;
@@ -1216,19 +1121,15 @@ DO $$ BEGIN
 END $$;
 GRANT USAGE ON SCHEMA public TO nomi_owner, nomi_cashier, nomi_kitchen, nomi_auth;
 
--- sign-in endpoint only
 GRANT EXECUTE ON ROUTINE fn_login TO nomi_auth;
 
--- cashier / POS
 GRANT EXECUTE ON ROUTINE fn_get_menu, fn_search_menu, fn_get_addons, fn_get_discounts, fn_preview_order,
       fn_calculate_order_total, fn_order_details, fn_order_summary, fn_search_orders, fn_kitchen_queue,
       fn_low_stock, fn_cash_expected,
       sp_create_order, sp_update_order_status, sp_void_order, sp_create_cash_report TO nomi_cashier;
 
--- kitchen
 GRANT EXECUTE ON ROUTINE fn_kitchen_queue, fn_order_details, sp_update_order_status TO nomi_kitchen;
 
--- owner (plus everything cashier and kitchen have)
 GRANT EXECUTE ON ROUTINE fn_sales_report, fn_sales_by_category, fn_sales_by_order_type, fn_sales_by_payment,
       fn_sales_by_hour, fn_best_sellers, fn_addon_sales, fn_voided_orders, fn_profit_report, fn_item_cost,
       fn_stock_count_variance, fn_cash_reports, fn_audit_report,
@@ -1238,5 +1139,3 @@ GRANT EXECUTE ON ROUTINE fn_sales_report, fn_sales_by_category, fn_sales_by_orde
       sp_create_ingredient, sp_update_ingredient, sp_stock_in, sp_record_waste, sp_count_stock,
       sp_create_expense, sp_delete_expense, sp_create_user, sp_deactivate_user TO nomi_owner;
 
--- NOT granted to anyone: fn_assert_role, fn_discount_amount, fn_order_ingredient_usage,
--- sp_add_order_items, all trigger functions, and every table (direct SELECT/INSERT/UPDATE/DELETE is denied).

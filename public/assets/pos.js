@@ -11,7 +11,7 @@ async function load(){
 }
 function menu(){
   $('#cats').innerHTML=['',...new Set(data.items.map(i=>i.category_name))].map(c=>`<button data-c="${esc(c)}" aria-pressed="${c===cat}">${esc(c||'All')}</button>`).join('');
-  $('#menu').innerHTML=data.items.map((i,n)=>cat&&i.category_name!==cat?'':`<button data-n="${n}" ${[false,'f'].includes(i.is_available)?'disabled':''}><i>${esc(i.item_name[0])}</i>${qty(i.item_id)}<b>${esc(i.item_name)}</b><small>${peso(i.price)}</small></button>`).join('');
+  $('#menu').innerHTML=data.items.map((i,n)=>cat&&i.category_name!==cat?'':`<button data-n="${n}" ${[false,'f'].includes(i.is_available)?'disabled':''}><img src="assets/${encodeURIComponent(i.item_name+' photo.png')}" alt="" data-l="${esc(i.item_name[0])}" onerror="this.replaceWith(Object.assign(document.createElement('i'),{textContent:this.dataset.l}))">${qty(i.item_id)}<b>${esc(i.item_name)}</b><small>${peso(i.price)}</small></button>`).join('');
 }
 $('#cats').onclick=e=>{if(e.target.dataset.c!=null){cat=e.target.dataset.c;menu()}};
 function modal(html,ok){
