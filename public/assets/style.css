@@ -1,26 +1,890 @@
 @import url('https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600&display=swap');
-@import url('https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined&icon_names=dashboard,inventory_2,local_cafe,logout,point_of_sale,receipt_long&display=block');
-:root{color-scheme:dark;--bg:#1e201f;--low:#242726;--box:#2a2d2c;--high:#313533;--ink:#e4e6e5;--mute:#b4b7b5;--line:#494d4b;--accent:#9cc27e;--on:#1d3112;--tint:#334a26;--tink:#d3ecc0;--warm:#cca07b;--bad:#f08c74}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 'Instrument Sans',system-ui,sans-serif}
-h1,h2,.total b,.kpis b{font-family:'Plus Jakarta Sans',sans-serif;font-weight:500}h1{font-size:36px;margin:0}h2{font-size:16px;margin:0 0 8px}small{display:block;color:var(--mute)}a{color:var(--accent)}
-button,input,select{font:inherit;min-height:40px;padding:8px 14px;border:0;border-radius:8px;background:var(--low);color:inherit}button{cursor:pointer}button:disabled{opacity:.45;cursor:default}:focus-visible{outline:2px solid var(--accent)}[hidden]{display:none!important}
-.primary{background:var(--accent);color:var(--on);font-weight:600}.seg{display:flex;gap:4px}.seg button{flex:1}.seg [aria-pressed=true]{background:var(--tint);color:var(--tink)}
-.pills{display:flex;gap:8px;flex-wrap:wrap}.pills button{border-radius:99px;background:var(--box)}.pills [aria-pressed=true]{background:var(--accent);color:var(--on)}
-.ic{font:24px/1 'Material Symbols Outlined';width:40px;height:40px;padding:8px;overflow:hidden;white-space:nowrap;border-radius:8px;color:var(--mute);text-decoration:none;background:none}.ic.on{background:var(--tint);color:var(--tink)}
-.app{padding-left:64px}.rail{position:fixed;inset:0 auto 0 0;width:64px;display:flex;flex-direction:column;align-items:center;gap:16px;padding:24px 0;background:var(--low);border-right:1px solid var(--line)}.rail button{margin-top:auto}
-header{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:8px 24px;min-height:57px;border-bottom:1px solid var(--line)}.crumb{margin-right:auto;color:var(--mute)}.pill{background:var(--box);border-radius:99px;padding:4px 12px}.pill:empty{display:none}#low{color:var(--bad)}
-main,#view{padding:24px;display:grid;gap:16px;align-content:start}.title{display:flex;justify-content:space-between;align-items:end;gap:16px;flex-wrap:wrap}
-.card,.scroll,aside{background:var(--box);border-radius:12px;padding:16px}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;align-content:start}
-.pos main{grid-template-columns:7fr 5fr;height:calc(100vh - 57px)}section,aside{overflow:auto;display:flex;flex-direction:column;gap:12px}
-#menu button{background:var(--box);min-height:120px;text-align:left;display:flex;flex-direction:column;gap:6px;align-items:start;position:relative;border-radius:12px}#menu i{font:600 18px/48px 'Plus Jakarta Sans';width:48px;text-align:center;border-radius:8px;background:var(--high);color:var(--warm)}#menu img{width:100%;max-width:164px;aspect-ratio:1;object-fit:cover;border-radius:8px;align-self:center}#menu em{position:absolute;top:10px;right:10px;font-style:normal;background:var(--accent);color:var(--on);border-radius:99px;padding:0 8px}
-#cart{flex:1;min-height:90px;overflow:auto;list-style:none;margin:0;padding:0}#cart li{display:flex;gap:8px;align-items:center;padding:8px 0}#cart li>span:first-child{flex:1}#cart button{min-height:28px;padding:0 10px}
-.total{display:flex;justify-content:space-between;align-items:center;margin:0;border-top:1px solid var(--line);padding-top:8px}.total b{font-size:26px}#pay{min-height:52px}
-#orders{grid-template-columns:repeat(auto-fill,minmax(320px,1fr))}.ticket{display:flex;flex-direction:column;gap:10px}.ticket h2{display:flex;justify-content:space-between}.ticket ul{list-style:none;padding:0;margin:0;flex:1}.ticket li{padding:4px 0}.pending button{background:var(--accent);color:var(--on)}.preparing button{background:var(--tint);color:var(--tink)}
-table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid var(--line);padding:10px;text-align:left}th{color:var(--mute);font-weight:500;text-transform:capitalize}td button{min-height:32px;margin:2px}.scroll{overflow:auto}
-.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}.kpis b{display:block;font-size:26px}.chart{display:flex;align-items:end;gap:4px;height:160px}.chart i{flex:1;background:var(--accent);border-radius:4px 4px 0 0}.two{display:grid;grid-template-columns:7fr 5fr;gap:16px}meter{width:100%}#filters{display:flex;gap:12px;padding:16px 24px 0}#tabs{padding:16px 24px 0}label{display:grid;gap:4px}
-.login{min-height:100vh;display:grid;place-content:center;gap:16px}.login form{width:min(420px,92vw);display:grid;gap:14px;padding:32px}
-dialog{width:min(420px,92vw);border:0;border-radius:12px;background:var(--box);color:var(--ink)}dialog form{display:grid;gap:10px}dialog a{display:block;padding:8px 0}menu{display:flex;justify-content:end;gap:8px;padding:0}
-.receipt{max-width:340px;margin:auto;padding:16px}#slip{display:block;background:#fff;color:#000;border-radius:8px;padding:16px}#slip small{color:#555}.line{display:flex;justify-content:space-between;gap:12px;margin:4px 0}
-@media(max-width:800px){.pos main,.two{grid-template-columns:1fr;height:auto}.kpis{grid-template-columns:1fr 1fr}}
-@media print{body{background:#fff;color:#000}.card,.scroll{background:none}button,header,.rail,#tabs,#filters,a{display:none!important}.app{padding:0}}
-.state{margin:0;padding:10px;text-align:center;border-radius:8px;background:var(--low);color:var(--mute)}.ready .state{background:var(--accent);color:var(--on);font-weight:600}
+
+:root {
+    color-scheme: dark;
+    --bg: #1e201f;
+    --low: #242726;
+    --box: #2a2d2c;
+    --high: #313533;
+    --ink: #e4e6e5;
+    --mute: #b4b7b5;
+    --line: #494d4b;
+    --accent: #9cc27e;
+    --on: #1d3112;
+    --tint: #334a26;
+    --tink: #d3ecc0;
+    --warm: #cca07b;
+    --bad: #f08c74
+}
+
+* {
+    box-sizing: border-box
+}
+
+body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 14px/1.45 'Instrument Sans', system-ui, sans-serif
+}
+
+h1,
+h2,
+.total b,
+.kpis b {
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-weight: 500
+}
+
+h1 {
+    font-size: 36px;
+    margin: 0
+}
+
+h2 {
+    font-size: 16px;
+    margin: 0 0 8px
+}
+
+small {
+    display: block;
+    color: var(--mute)
+}
+
+a {
+    color: var(--accent)
+}
+
+button,
+input,
+select {
+    font: inherit;
+    min-height: 40px;
+    padding: 8px 14px;
+    border: 0;
+    border-radius: 8px;
+    background: var(--low);
+    color: inherit
+}
+
+button {
+    cursor: pointer
+}
+
+button:disabled {
+    opacity: .45;
+    cursor: default
+}
+
+:focus-visible {
+    outline: 2px solid var(--accent)
+}
+
+[hidden] {
+    display: none !important
+}
+
+.primary {
+    background: var(--accent);
+    color: var(--on);
+    font-weight: 600
+}
+
+.seg {
+    display: flex;
+    gap: 4px
+}
+
+.seg button {
+    flex: 1
+}
+
+.seg [aria-pressed=true] {
+    background: var(--tint);
+    color: var(--tink)
+}
+
+.pills {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap
+}
+
+.pills button {
+    border-radius: 99px;
+    background: var(--box)
+}
+
+.pills [aria-pressed=true] {
+    background: var(--accent);
+    color: var(--on)
+}
+
+.ic {
+    font: 24px/1 'Material Symbols Outlined';
+    width: 40px;
+    height: 40px;
+    padding: 8px;
+    overflow: hidden;
+    white-space: nowrap;
+    border-radius: 8px;
+    color: var(--mute);
+    text-decoration: none;
+    background: none
+}
+
+.ic.on {
+    background: var(--tint);
+    color: var(--tink)
+}
+
+.app {
+    padding-left: 64px
+}
+
+.rail {
+    position: fixed;
+    inset: 0 auto 0 0;
+    width: 64px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+    padding: 24px 0;
+    background: var(--low);
+    border-right: 1px solid var(--line)
+}
+
+.rail button {
+    margin-top: auto
+}
+
+header {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    flex-wrap: wrap;
+    padding: 8px 24px;
+    min-height: 57px;
+    border-bottom: 1px solid var(--line)
+}
+
+.crumb {
+    margin-right: auto;
+    color: var(--mute)
+}
+
+.pill {
+    background: var(--box);
+    border-radius: 99px;
+    padding: 4px 12px
+}
+
+.pill:empty {
+    display: none
+}
+
+#low {
+    color: var(--bad)
+}
+
+main,
+#view {
+    padding: 24px;
+    display: grid;
+    gap: 16px;
+    align-content: start
+}
+
+.title {
+    display: flex;
+    justify-content: space-between;
+    align-items: end;
+    gap: 16px;
+    flex-wrap: wrap
+}
+
+.card,
+.scroll,
+aside {
+    background: var(--box);
+    border-radius: 12px;
+    padding: 16px
+}
+
+.grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    gap: 12px;
+    align-content: start
+}
+
+.pos main {
+    grid-template-columns: 7fr 5fr;
+    height: calc(100vh - 57px)
+}
+
+section,
+aside {
+    overflow: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 12px
+}
+
+#menu button {
+    background: var(--box);
+    min-height: 120px;
+    text-align: left;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    align-items: start;
+    position: relative;
+    border-radius: 12px
+}
+
+#menu i {
+    font: 600 18px/48px 'Plus Jakarta Sans';
+    width: 48px;
+    text-align: center;
+    border-radius: 8px;
+    background: var(--high);
+    color: var(--warm)
+}
+
+#menu img {
+    width: 100%;
+    max-width: 164px;
+    aspect-ratio: 1;
+    object-fit: cover;
+    border-radius: 8px;
+    align-self: center
+}
+
+#menu em {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    font-style: normal;
+    background: var(--accent);
+    color: var(--on);
+    border-radius: 99px;
+    padding: 0 8px
+}
+
+#cart {
+    flex: 1;
+    min-height: 90px;
+    overflow: auto;
+    list-style: none;
+    margin: 0;
+    padding: 0
+}
+
+#cart li {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    padding: 8px 0
+}
+
+#cart li>span:first-child {
+    flex: 1
+}
+
+#cart button {
+    min-height: 28px;
+    padding: 0 10px
+}
+
+.total {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin: 0;
+    border-top: 1px solid var(--line);
+    padding-top: 8px
+}
+
+.total b {
+    font-size: 26px
+}
+
+#pay {
+    min-height: 52px
+}
+
+#orders {
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr))
+}
+
+.ticket {
+    display: flex;
+    flex-direction: column;
+    gap: 10px
+}
+
+.ticket h2 {
+    display: flex;
+    justify-content: space-between
+}
+
+.ticket ul {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    flex: 1
+}
+
+.ticket li {
+    padding: 4px 0
+}
+
+.pending button {
+    background: var(--accent);
+    color: var(--on)
+}
+
+.preparing button {
+    background: var(--tint);
+    color: var(--tink)
+}
+
+table {
+    border-collapse: collapse;
+    width: 100%
+}
+
+td,
+th {
+    border-bottom: 1px solid var(--line);
+    padding: 10px;
+    text-align: left
+}
+
+th {
+    color: var(--mute);
+    font-weight: 500;
+    text-transform: capitalize
+}
+
+td button {
+    min-height: 32px;
+    margin: 2px
+}
+
+.scroll {
+    overflow: auto
+}
+
+.kpis {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px
+}
+
+.kpis b {
+    display: block;
+    font-size: 26px
+}
+
+.chart {
+    display: flex;
+    align-items: end;
+    gap: 4px;
+    height: 160px
+}
+
+.chart i {
+    flex: 1;
+    background: var(--accent);
+    border-radius: 4px 4px 0 0
+}
+
+.two {
+    display: grid;
+    grid-template-columns: 7fr 5fr;
+    gap: 16px
+}
+
+meter {
+    width: 100%
+}
+
+#filters {
+    display: flex;
+    gap: 12px;
+    padding: 16px 24px 0
+}
+
+#tabs {
+    padding: 16px 24px 0
+}
+
+label {
+    display: grid;
+    gap: 4px
+}
+
+.login {
+    min-height: 100vh;
+    display: grid;
+    place-content: center;
+    gap: 16px
+}
+
+.login form {
+    width: min(420px, 92vw);
+    display: grid;
+    gap: 14px;
+    padding: 32px
+}
+
+dialog {
+    width: min(420px, 92vw);
+    border: 0;
+    border-radius: 12px;
+    background: var(--box);
+    color: var(--ink)
+}
+
+dialog form {
+    display: grid;
+    gap: 10px
+}
+
+dialog a {
+    display: block;
+    padding: 8px 0
+}
+
+menu {
+    display: flex;
+    justify-content: end;
+    gap: 8px;
+    padding: 0
+}
+
+.receipt {
+    max-width: 340px;
+    margin: auto;
+    padding: 16px
+}
+
+#slip {
+    display: block;
+    background: #fff;
+    color: #000;
+    border-radius: 8px;
+    padding: 16px
+}
+
+#slip small {
+    color: #555
+}
+
+.line {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 4px 0
+}
+
+.state {
+    margin: 0;
+    padding: 10px;
+    text-align: center;
+    border-radius: 8px;
+    background: var(--low);
+    color: var(--mute)
+}
+
+.ready .state {
+    background: var(--accent);
+    color: var(--on);
+    font-weight: 600
+}
+
+:root {
+    --accent: #a9d36f;
+    --dangerbg: #3d2620
+}
+
+body {
+    font-size: 15px
+}
+
+dialog::backdrop {
+    background: rgba(0, 0, 0, .6)
+}
+
+.app {
+    padding-left: 76px
+}
+
+.rail {
+    width: 76px;
+    gap: 12px;
+    padding: 14px 0
+}
+
+.rail .mark {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    margin-bottom: 6px
+}
+
+.rail .ic {
+    font: 600 10px/1.2 'Instrument Sans', system-ui, sans-serif;
+    width: 64px;
+    height: auto;
+    padding: 8px 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    overflow: visible;
+    white-space: normal;
+    text-align: center
+}
+
+.rail .ic svg {
+    width: 24px;
+    height: 24px;
+    fill: currentColor
+}
+
+.rail button.ic {
+    margin-top: auto
+}
+
+.pill[data-s]::before {
+    content: "";
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    margin-right: 6px;
+    background: var(--bad)
+}
+
+.pill[data-s=ok]::before {
+    background: var(--accent)
+}
+
+.pill[data-s=warn]::before {
+    background: #e0c25a
+}
+
+#cart li {
+    gap: 10px;
+    padding: 10px 0
+}
+
+#cart button {
+    min-height: 44px;
+    min-width: 44px;
+    font-size: 18px
+}
+
+#menu {
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr))
+}
+
+#menu button {
+    padding: 0 0 12px;
+    overflow: hidden;
+    gap: 4px;
+    align-items: stretch
+}
+
+#menu img,
+#menu i {
+    width: 100%;
+    max-width: none;
+    aspect-ratio: 1;
+    border-radius: 0;
+    align-self: stretch
+}
+
+#menu i {
+    display: grid;
+    place-items: center;
+    font: 600 44px/1 'Plus Jakarta Sans'
+}
+
+#menu b,
+#menu .price {
+    padding: 0 12px
+}
+
+#menu .price {
+    font: 600 16px 'Plus Jakarta Sans';
+    color: var(--accent)
+}
+
+#menu em {
+    z-index: 1
+}
+
+.chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px
+}
+
+.chip {
+    display: block;
+    position: relative
+}
+
+.chip input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none
+}
+
+.chip span {
+    display: block;
+    padding: 10px 14px;
+    border-radius: 99px;
+    background: var(--high);
+    cursor: pointer
+}
+
+.chip input:checked+span {
+    background: var(--accent);
+    color: var(--on);
+    font-weight: 600
+}
+
+.chip input:focus-visible+span {
+    outline: 2px solid var(--accent)
+}
+
+.step {
+    display: flex;
+    gap: 8px;
+    align-items: center
+}
+
+.step button {
+    width: 48px;
+    font-size: 20px;
+    background: var(--high)
+}
+
+.step input {
+    width: 64px;
+    text-align: center
+}
+
+.btn {
+    display: block !important;
+    text-align: center;
+    padding: 12px !important;
+    border-radius: 8px;
+    background: var(--tint);
+    color: var(--tink);
+    text-decoration: none;
+    font-weight: 600
+}
+
+dialog menu button,
+dialog select,
+dialog input:not([type=checkbox]) {
+    min-height: 44px
+}
+
+.toast {
+    position: fixed;
+    left: 50%;
+    bottom: 24px;
+    transform: translateX(-50%);
+    background: var(--tint);
+    color: var(--tink);
+    padding: 12px 20px;
+    border-radius: 99px;
+    box-shadow: 0 6px 24px #0008;
+    z-index: 9;
+    max-width: 90vw
+}
+
+.ticket {
+    border-left: 6px solid var(--line)
+}
+
+.ticket.pending {
+    border-color: var(--warm)
+}
+
+.ticket.preparing,
+.ticket.warn {
+    border-color: #e0c25a
+}
+
+.ticket.ready {
+    border-color: var(--accent)
+}
+
+.ticket.late {
+    border-color: var(--bad)
+}
+
+.ticket h2 {
+    font-size: 28px;
+    align-items: center
+}
+
+.ticket h2 small {
+    font: 600 13px 'Instrument Sans';
+    padding: 4px 12px;
+    border-radius: 99px;
+    background: var(--high);
+    text-transform: capitalize
+}
+
+.ticket.late h2 small {
+    background: var(--bad);
+    color: #2a0f08
+}
+
+.ticket li {
+    font-size: 19px;
+    padding: 6px 0
+}
+
+.ticket li small {
+    font-size: 14px
+}
+
+.ticket button {
+    min-height: 52px;
+    font-size: 16px
+}
+
+#low:not(:empty) {
+    background: var(--dangerbg);
+    color: var(--bad);
+    border-radius: 99px;
+    padding: 4px 12px;
+    font-weight: 600
+}
+
+.chart {
+    height: 180px;
+    background: linear-gradient(var(--line) 1px, transparent 1px) 0 0/100% 25%;
+    border-bottom: 1px solid var(--line)
+}
+
+.chart i {
+    cursor: pointer;
+    min-height: 2px
+}
+
+.chart i:hover,
+.chart i.sel {
+    background: var(--tink)
+}
+
+.axis {
+    display: flex;
+    justify-content: space-between;
+    color: var(--mute);
+    font-size: 12px;
+    margin-top: 6px
+}
+
+.neg {
+    color: var(--bad)
+}
+
+td button.danger {
+    background: var(--dangerbg);
+    color: var(--bad)
+}
+
+.tag {
+    display: inline-block;
+    padding: 2px 10px;
+    border-radius: 99px;
+    background: var(--tint);
+    color: var(--tink);
+    font-size: 12px;
+    font-weight: 600
+}
+
+.tag.low {
+    background: var(--dangerbg);
+    color: var(--bad)
+}
+
+meter {
+    height: 10px;
+    margin-top: 6px
+}
+
+meter::-webkit-meter-bar {
+    background: var(--high);
+    border: 0;
+    border-radius: 99px;
+    height: 10px
+}
+
+meter::-webkit-meter-optimum-value {
+    background: var(--accent);
+    border-radius: 99px
+}
+
+meter::-moz-meter-bar {
+    background: var(--accent);
+    border-radius: 99px
+}
+
+.login .mark {
+    width: 120px;
+    height: 120px;
+    border-radius: 50%;
+    margin: 0 auto
+}
+
+.login h1 {
+    font-size: 28px;
+    text-align: center
+}
+
+.login form {
+    text-align: center
+}
+
+.login label {
+    text-align: left
+}
+
+.receipt {
+    max-width: 302px
+}
+
+#slip {
+    font-variant-numeric: tabular-nums;
+    font-size: 13px
+}
+
+#slip hr {
+    border: 0;
+    border-top: 1px dashed #888
+}
+
+#slip h2,
+#slip>p:first-of-type {
+    text-align: center
+}
+
+.rlogo {
+    display: block;
+    width: 72px;
+    margin: 0 auto 6px;
+    border-radius: 50%
+}

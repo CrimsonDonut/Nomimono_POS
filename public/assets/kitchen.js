@@ -4,7 +4,7 @@ function ticket(o){
   const mins=Math.max(0,Math.round((Date.now()-new Date(o.created_at.replace(' ','T').replace(/([+-]\d\d)$/,'$1:00')))/60000));
   const lines=String(o.items||'').split('; ').map(t=>{const m=t.match(/^(\d+)x (.*?)(?: \+ (.*?))?(?: \((.*)\))?$/);
     return m?`<li>${m[1]} × ${esc(m[2])}<small>${esc([m[3],m[4]].filter(Boolean).join(' · '))}</small></li>`:`<li>${esc(t)}</li>`}).join('');
-  return `<article class="card ticket ${o.status}"><h2>${esc(o.order_no)}<small>${o.status} · ${mins}m</small></h2><small>${o.order_type==='takeout'?'Takeaway':'Dine-in'}</small><ul>${lines}</ul>${document.body.dataset.role==='cashier'
+  return `<article class="card ticket ${o.status}${o.status!=='ready'&&mins>=15?' late':o.status!=='ready'&&mins>=10?' warn':''}"><h2>${esc(o.order_no)}<small>${o.status} · ${mins}m</small></h2><small>${o.order_type==='takeout'?'Takeaway':'Dine-in'}</small><ul>${lines}</ul>${document.body.dataset.role==='cashier'
     ?`<p class="state">${o.status==='ready'?'Ready':'Not ready'}</p>`
     :`<button data-id="${o.order_id}" data-s="${next[o.status][0]}">${next[o.status][1]}</button>`}</article>`;
 }

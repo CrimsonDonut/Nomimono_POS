@@ -11,7 +11,7 @@ if ($role) {
 
 <body class="login">
     <form id="f" class="card">
-        <h1>NOMIMONO</h1>
+        <img class="mark" src="assets/logo.png" alt=""><h1>NOMIMONO</h1>
         <p>Sign in to start your shift.</p>
         <label>Username<input name="username" required autocomplete="username"></label>
         <label>Password<input name="password" type="password" required></label>

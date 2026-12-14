@@ -33,3 +33,6 @@ function notify(message){
   if(![...box.children].some(p=>p.textContent===message)){const p=document.createElement('p');p.textContent=message;box.append(p)}
   if(!d.open) d.showModal();
 }
+
+function toast(m,ms=3500){const t=document.createElement('div');t.className='toast';t.setAttribute('role','status');t.textContent=m;document.body.append(t);setTimeout(()=>t.remove(),ms)}
+{const n=$('#net');if(n)new MutationObserver(()=>{n.dataset.s=/^(Online|Live)/.test(n.textContent)&&!/waiting/.test(n.textContent)?'ok':'warn'}).observe(n,{childList:true})}

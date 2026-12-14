@@ -18,7 +18,7 @@ require_page('cashier', 'owner'); ?>
             <ul id="cart"></ul><select id="disc" aria-label="Discount"></select>
             <p class="total">Total <b id="total"></b></p>
             <div id="method" class="seg"><button data-v="cash">Cash</button><button data-v="ewallet">E-wallet</button><button data-v="card">Card</button></div>
-            <input id="paid" type="number" min="0" step="0.01" placeholder="Amount tendered"><input id="ref" placeholder="  eference number" hidden>
+            <input id="paid" type="number" min="0" step="0.01" placeholder="Amount tendered"><input id="ref" placeholder="Reference number" hidden>
             <small id="change"></small><button id="pay" class="primary">Pay</button>
         </aside>
     </main>

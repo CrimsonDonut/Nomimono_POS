@@ -20,7 +20,7 @@ require_page('cashier', 'owner'); ?>
         });
         if (!s) throw new Error('Order not found');
         const line = (a, b) => `<p class="line"><span>${a}</span><span>${b}</span></p>`;
-        slip.innerHTML = `<h2>NOMIMONO</h2><p>Order ${esc(s.order_no)}<br>${esc(s.created_at.slice(0,16))}<br>Cashier: ${esc(s.cashier)}<br>${s.order_type==='takeout'?'Takeout':'Dine in'}${s.status==='voided'?'<br><b>VOIDED</b>':''}</p><hr>` +
+        slip.innerHTML = `<img class="rlogo" src="assets/logo.png" alt=""><h2>NOMIMONO</h2><p>Order ${esc(s.order_no)}<br>${esc(s.created_at.slice(0,16))}<br>Cashier: ${esc(s.cashier)}<br>${s.order_type==='takeout'?'Takeout':'Dine in'}${s.status==='voided'?'<br><b>VOIDED</b>':''}</p><hr>` +
           items.map(i => line(`${i.quantity}× ${esc(i.item_name)}<small>${esc([i.addon_list,i.customization].filter(Boolean).join(', '))}</small>`, peso(i.line_total))).join('') +
           '<hr>' + line('Subtotal', peso(s.subtotal)) + (+s.discount_amount ? line(esc(s.discount_name), '-' + peso(s.discount_amount)) : '') +
           line('<b>Total</b>', `<b>${peso(s.total_amount)}</b>`) + line(esc(s.method), peso(s.amount_paid)) + line('Change', peso(s.change_given)) + '<p>Thank you!</p>';
