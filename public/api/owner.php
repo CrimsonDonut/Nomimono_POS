@@ -11,6 +11,8 @@ $actions = [
     'expenses'    => ['SELECT * FROM fn_list_expenses(?,?)', ['from', 'to']],
     'item_cost'   => ['SELECT * FROM fn_item_cost()'],
     'best_sellers' => ['SELECT * FROM fn_best_sellers(?,?,COALESCE(?::int,10))', ['from', 'to', 'limit?']],
+    'orders_page'  => ['SELECT * FROM fn_orders_page(?,?)', ['limit', 'offset']],
+    'orders_count' => ['SELECT fn_orders_count() AS total'],
     'audit'       => ['SELECT * FROM fn_audit_report(?,?,?)', ['from', 'to', 'table?']],
 
     'menu_create'  => ['CALL sp_create_menu_item(?,?,?,?,NULL)', ['category_id', 'item_name', 'price', '@uid']],

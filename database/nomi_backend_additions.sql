@@ -39,3 +39,24 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
 $$;
 
 GRANT EXECUTE ON ROUTINE fn_low_stock() TO nomi_kitchen;
+
+-- Owner console: paginated orders list (100 rows per page, newest first)
+CREATE OR REPLACE FUNCTION fn_orders_page(p_limit INT, p_offset INT)
+RETURNS TABLE (order_id INT, order_no VARCHAR, created_at TIMESTAMPTZ, cashier VARCHAR,
+               order_type VARCHAR, status VARCHAR, method VARCHAR, total_amount NUMERIC)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
+    SELECT o.order_id, o.order_no, o.created_at, u.full_name, o.order_type, o.status, p.method, o.total_amount
+    FROM (SELECT * FROM orders
+          ORDER BY order_id DESC
+          LIMIT LEAST(GREATEST(p_limit, 1), 100)      -- never more than 100 rows, whatever the caller asks
+          OFFSET GREATEST(p_offset, 0)) o
+    JOIN users u ON u.user_id = o.user_id
+    LEFT JOIN payments p ON p.order_id = o.order_id
+    ORDER BY o.order_id DESC
+$$;
+
+CREATE OR REPLACE FUNCTION fn_orders_count() RETURNS BIGINT
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp
+AS 'SELECT count(*) FROM orders';
+
+GRANT EXECUTE ON ROUTINE fn_orders_page, fn_orders_count TO nomi_owner;

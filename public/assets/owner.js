@@ -12,7 +12,8 @@ const T={
   Discounts:{list:'discounts',add:['discount_create','name type value'],
     rows:[['Edit','discount_update','name value is_active'],['Delete','discount_delete','']]},
   Expenses:{list:'expenses',add:['expense_create','category description? amount expense_date?'],rows:[['Delete','expense_delete','']]},
-  Staff:{list:'users',add:['user_create','full_name username password role'],rows:[['Deactivate','user_deactivate','']]}
+  Staff:{list:'users',add:['user_create','full_name username password role'],rows:[['Deactivate','user_deactivate','']]},
+  Orders:{}
 };
 const yesNo=[['true','Yes'],['false','No']];
 const opts={type:[['percent','Percent'],['fixed','Fixed amount']],role:[['cashier','Cashier'],['kitchen','Kitchen'],['owner','Owner']],is_available:yesNo,is_active:yesNo};
@@ -37,31 +38,45 @@ function table(d,acts=[]){
   if(!d.length) return '<p>Nothing to show.</p>';
   const cols=Object.keys(d[0]).filter(k=>!/_id$|^created_by$/.test(k)||k==='category_id'||(k==='ingredient_id'&&!('ingredient_name' in d[0])));
   return `<div class="scroll"><table><tr>${cols.map(k=>`<th>${esc(label(k))}</th>`).join('')}${acts.length?'<th></th>':''}</tr>${d.map((r,i)=>
-    `<tr>${cols.map(k=>`<td>${esc(cell(k,r[k]))}</td>`).join('')}${acts.length?`<td>${acts.map((a,j)=>`<button data-r="${i}" data-a="${j}">${a[0]}</button>`).join('')}</td>`:''}</tr>`).join('')}</table></div>`;
+    `<tr>${cols.map(k=>`<td>${k==='status'&&/stock$/.test(r[k])?`<span class="tag ${r[k]==='Low stock'?'low':''}">${esc(r[k])}</span>`:esc(cell(k,r[k]))}</td>`).join('')}${acts.length?`<td>${acts.map((a,j)=>`<button class="${/^(Delete|Deactivate|Remove)$/.test(a[0])?'danger':''}" data-r="${i}" data-a="${j}">${a[0]}</button>`).join('')}</td>`:''}</tr>`).join('')}</table></div>`;
 }
-const groups=[['dashboard',['Dashboard','Reports','Expenses','Staff']],['local_cafe',['Menu','Add-ons','Recipes','Discounts']],['inventory_2',['Stock']]];
+const groups=[['dashboard',['Dashboard','Reports','Expenses','Staff','Orders']],['local_cafe',['Menu','Add-ons','Recipes','Discounts']],['inventory_2',['Stock']]];
 let lowOnly=false;
 async function dashboard(q){
   const [p,sales,best,exp]=await Promise.all([get('profit',q),get('sales',q),get('best_sellers',{...q,limit:5}),get('expenses',q)]);
   const k=p[0], pct=v=>k.total_sales>0?(v/k.total_sales*100).toFixed(1)+'% of sales':'';
-  const kpi=(t,v,n='')=>`<div class="card">${t}<b>${peso(v)}</b><small>${n}</small></div>`;
+  const kpi=(t,v,n='')=>`<div class="card">${t}<b class="${v<0?'neg':''}">${peso(v)}</b><small>${n}</small></div>`;
   const max=(d,f)=>Math.max(1,...d.map(x=>+x[f]));
   cur={t:{add:T.Expenses.add},base:{},data:[sales],names:['sales']};
   return `<div class="title"><div><h1>Owner analytics</h1><small>${q.from} to ${q.to}</small></div><button class="primary" data-csv="0">Export report</button></div>
   <div class="kpis">${kpi('Sales',k.total_sales)}${kpi('Food cost',k.food_cost,pct(k.food_cost))}${kpi('Expenses',k.total_expenses)}${kpi('Net profit',k.net_profit,pct(k.net_profit))}</div>
-  <div class="card"><h2>Daily sales</h2><div class="chart">${sales.map(d=>`<i style="height:${d.total_sales/max(sales,'total_sales')*100}%" title="${d.sales_date}: ${peso(d.total_sales)}"></i>`).join('')}</div></div>
+  <div class="card"><h2>Daily sales</h2><small id="cv">Tap a bar for that day · peak ${peso(max(sales,'total_sales'))}</small><div class="chart">${sales.map(d=>`<i style="height:${d.total_sales/max(sales,'total_sales')*100}%" title="${d.sales_date}: ${peso(d.total_sales)}"></i>`).join('')}</div><div class="axis"><span>${sales[0]?.sales_date??''}</span><span>${sales.at(-1)?.sales_date??''}</span></div></div>
   <div class="two"><div class="scroll"><h2>Recent expenses</h2><button data-add>+ Record expense</button>${table(exp.slice(0,5))}</div>
   <div class="card"><h2>Top-selling items</h2>${best.map(x=>`<p>${esc(x.item_name)} · ${x.units_sold} sold<meter max="${max(best,'units_sold')}" value="${x.units_sold}"></meter></p>`).join('')}</div></div>`;
 }
+let ordPage=1, ordTotal=null;
+const PER=100, fmt=n=>n.toLocaleString('en-PH');
+async function orders(){
+  if(ordTotal===null) ordTotal=+(await get('orders_count'))[0].total;
+  const pages=Math.max(1,Math.ceil(ordTotal/PER));
+  ordPage=Math.min(Math.max(1,ordPage),pages);
+  const rows=await get('orders_page',{limit:PER,offset:(ordPage-1)*PER});
+  const from=ordTotal?(ordPage-1)*PER+1:0, to=ordTotal?from+rows.length-1:0;
+  const nav=`<div class="pager"><button data-pg="1" ${ordPage<=1?'disabled':''}>« First</button><button data-pg="${ordPage-1}" ${ordPage<=1?'disabled':''}>‹ Prev</button><span>Page <input class="go" type="number" min="1" max="${pages}" value="${ordPage}" aria-label="Go to page"> of ${fmt(pages)}</span><button data-pg="${ordPage+1}" ${ordPage>=pages?'disabled':''}>Next ›</button><button data-pg="${pages}" ${ordPage>=pages?'disabled':''}>Last »</button></div>`;
+  cur={t:{},base:{},data:[rows],names:['orders_page_'+ordPage]};
+  return `<div class="title"><div><h1>Orders</h1><small>Showing ${fmt(from)}–${fmt(to)} of ${fmt(ordTotal)} · newest first</small></div><button data-csv="0">Export this page</button></div>${nav}${table(rows)}${nav}`;
+}
 async function show(){
   tab=T[decodeURIComponent(location.hash.slice(1))]?decodeURIComponent(location.hash.slice(1)):'Dashboard';
+  if(tab!=='Orders') ordTotal=null;
   const t=T[tab], view=$('#view'), [icon,tabs]=groups.find(g=>g[1].includes(tab));
-  document.querySelectorAll('.rail a').forEach(a=>a.classList.toggle('on',a.textContent===icon));
+  document.querySelectorAll('.rail a').forEach(a=>a.classList.toggle('on',a.dataset.i===icon));
   $('#tabs').innerHTML=tabs.map(n=>`<button data-tab="${n}" aria-pressed="${n===tab}">${n}</button>`).join('');
   $('#filters').hidden=!['Dashboard','Reports','Expenses'].includes(tab);
   const q={from:$('#from').value,to:$('#to').value};
   try{
     if(tab==='Dashboard'){view.innerHTML=await dashboard(q);return}
+    if(tab==='Orders'){view.innerHTML=await orders();return}
     await lookups();
     if(t.pick) picked??=L.item_id[0]?.[0];
     const base=t.pick?{item_id:picked}:{}, names=t.reports||[t.list];
@@ -103,9 +118,11 @@ $('#tabs').onclick=e=>{if(e.target.dataset.tab)location.hash=e.target.dataset.ta
 onhashchange=show;
 $('#view').oninput=e=>{if(e.target.id==='find')$('#view').querySelectorAll('tr').forEach((r,i)=>r.hidden=i>0&&!r.textContent.toLowerCase().includes(e.target.value.toLowerCase()))};
 $('#from').onchange=$('#to').onchange=show;
-$('#view').onchange=e=>{if(e.target.id==='pick'){picked=e.target.value;show()}};
+$('#view').onchange=e=>{if(e.target.id==='pick'){picked=e.target.value;show()}else if(e.target.matches('.go')){ordPage=+e.target.value||1;show()}};
 $('#view').onclick=e=>{
-  const d=e.target.dataset; if(!cur) return;
+  if(e.target.matches('.chart i')){$('#cv').textContent=e.target.title;e.target.parentNode.querySelectorAll('i').forEach(x=>x.classList.toggle('sel',x===e.target));return}
+  const d=e.target.dataset; if('pg' in d){ordPage=+d.pg;show();return}
+  if(!cur) return;
   const {t,base,data,names}=cur;
   if('low' in d){lowOnly=!!d.low;show()}
   else if('add' in d) form('Add',t.add[0],t.add[1],{...base,...t.add[2]});

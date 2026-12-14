@@ -506,6 +506,7 @@ menu {
     font-weight: 600
 }
 
+/* v2 polish (dark theme only) */
 :root {
     --accent: #a9d36f;
     --dangerbg: #3d2620
@@ -887,4 +888,21 @@ meter::-moz-meter-bar {
     width: 72px;
     margin: 0 auto 6px;
     border-radius: 50%
+}
+
+.pager {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap
+}
+
+.pager span {
+    color: var(--mute)
+}
+
+.pager .go {
+    width: 88px;
+    text-align: center;
+    margin: 0 4px
 }
